@@ -236,10 +236,42 @@ Frontend                          Rust (export_clip / export_all)
 - [x] Milestone 9: Telegram Scheduled Publishing (Bot API, queue, scheduler, missed items, 50 MB limit)
 
 ### Build Note
-On Windows, Rust compilation requires MSVC environment. Run builds via:
-```
-cmd /c "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64 && npx tauri build
-```
+On Windows, Rust compilation requires MSVC environment. Run builds from:
+
+1. **"x64 Native Tools Command Prompt for VS 2022"** (Start Menu shortcut)
+2. **Or initialize manually:**
+   ```cmd
+   call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64
+   cd D:\path\to\vcutter
+   npx tauri build
+   ```
+
+### Release Verification (2026-06-02)
+| Check | Result |
+|---|---|
+| `npx tsc -b` | ✅ Pass |
+| `npx vite build` | ✅ Pass (230 KB JS, 13 KB CSS) |
+| `cargo check` | ✅ Pass (release profile) |
+| `npx tauri build` | ✅ Pass (MSI + NSIS produced) |
+| Manual smoke test | ⏳ Pending (see test checklist below) |
+
+**Manual Smoke Test Checklist** (to be run by user after install):
+1. Open VCutter
+2. Import a real video
+3. Create at least 4 clips
+4. Export clips
+5. Add exported clips to Telegram Queue
+6. Test invalid bot token → error message shown
+7. Test valid bot token → "Test Connection" succeeds
+8. Test invalid chat ID → error message shown
+9. Test valid chat/group/channel → success
+10. Publish one clip immediately
+11. Schedule one clip a few minutes ahead
+12. Close app before one scheduled item
+13. Reopen app → confirm missed item banner appears
+14. Confirm token is masked in UI (shows `1234...5678`)
+15. Confirm full token is not logged
+16. Confirm previous export pipeline still works (export without Telegram)
 
 ### Limitations
 - FFmpeg/FFprobe must be installed and available in PATH (not bundled as sidecar yet)
@@ -311,6 +343,38 @@ Supports placeholders replaced at publish time:
 
 ---
 
+## [BUILD_NOTE]
+
+### Windows MSVC Environment
+Build requires the MSVC compiler toolchain. Use one of:
+
+1. **"x64 Native Tools Command Prompt for VS 2022"** shortcut (Start Menu)
+2. **Developer PowerShell for VS 2022** (Start Menu)
+3. **Manual initialization:**
+   ```cmd
+   call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64
+   npx tauri build
+   ```
+
+### Build Output
+```
+src-tauri\target\release\vcutter.exe                                    ~15 MB
+src-tauri\target\release\bundle\msi\VCutter_0.1.0_x64_en-US.msi        ~5 MB
+src-tauri\target\release\bundle\nsis\VCutter_0.1.0_x64-setup.exe       ~3 MB
+```
+
+### Verified Toolchain
+| Component | Version |
+|---|---|
+| Rust (stable-msvc) | 1.92.0 |
+| Tauri CLI | 2.11.2 |
+| Node.js | (any 20.19+ / 22.12+) |
+| MSVC | v143 (VS 2022 Build Tools 17.14) |
+| Windows SDK | 10.0.26100.0 |
+
+---
+
+## [DEPLOYMENT]
 See [DEPLOY.md](./DEPLOY.md) for complete deployment instructions covering:
 - Prerequisites (Node.js, Rust, FFmpeg)
 - Development setup
