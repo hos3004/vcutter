@@ -1,13 +1,16 @@
 import { useState } from "react";
 import type { View } from "./types";
 import { ProjectProvider, useProject } from "./store/projectStore";
+import { TelegramProvider, useTelegram } from "./store/telegramStore";
 import WelcomeView from "./views/WelcomeView";
 import ClipEditorView from "./views/ClipEditorView";
 import ExportView from "./views/ExportView";
+import TelegramView from "./views/TelegramView";
 
 function AppContent() {
   const [currentView, setCurrentView] = useState<View>("welcome");
   const { sourceVideo } = useProject();
+  const { missedItems } = useTelegram();
 
   const hasVideo = sourceVideo !== null;
 
@@ -46,6 +49,12 @@ function AppContent() {
           >
             Export
           </button>
+          <button
+            className={`${currentView === "telegram" ? "active" : ""}${missedItems.length > 0 ? " has-missed" : ""}`}
+            onClick={() => setCurrentView("telegram")}
+          >
+            Telegram{missedItems.length > 0 ? ` (${missedItems.length})` : ""}
+          </button>
         </nav>
       </header>
       <main className="app-main">
@@ -56,6 +65,7 @@ function AppContent() {
         {currentView === "export" && (
           <ExportView onExportComplete={handleExportComplete} />
         )}
+        {currentView === "telegram" && <TelegramView />}
       </main>
     </div>
   );
@@ -64,7 +74,9 @@ function AppContent() {
 export default function App() {
   return (
     <ProjectProvider>
-      <AppContent />
+      <TelegramProvider>
+        <AppContent />
+      </TelegramProvider>
     </ProjectProvider>
   );
 }

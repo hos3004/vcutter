@@ -35,7 +35,28 @@ export interface ProjectData {
   outputPath: string;
 }
 
-export type View = "welcome" | "editor" | "export";
+export interface TelegramSettings {
+  enabled: boolean;
+  botToken: string;
+  chatId: string;
+  captionTemplate: string;
+  silent: boolean;
+  protectContent: boolean;
+}
+
+export interface TelegramQueueItem {
+  id: string;
+  clipName: string;
+  filePath: string;
+  fileSize: number;
+  scheduledTime: string;
+  caption: string;
+  status: "pending" | "waiting" | "uploading" | "published" | "failed" | "missed" | "blocked_too_large" | "skipped";
+  error?: string;
+  createdAt: string;
+}
+
+export type View = "welcome" | "editor" | "export" | "telegram";
 
 export interface ExportStatus {
   clipId: string;

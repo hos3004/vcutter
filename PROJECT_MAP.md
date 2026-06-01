@@ -70,6 +70,16 @@ User opens app
     |
     v
 [Done] -- Output folder opens automatically (optional)
+    |
+    v
+[Telegram Publish]
+    |-- Settings: Bot token, Chat ID, caption template, silent/protect
+    |-- Test connection (validate bot + chat)
+    |-- Queue management: add exported clips, schedule, edit caption
+    |-- Batch scheduling: set start time + interval for multiple clips
+    |-- Scheduler polls every 30s, uploads due items via Bot API
+    |-- Missed items on next launch: Publish Now / Reschedule / Skip
+    |-- 50 MB file size limit enforced (blocked_too_large status)
 ```
 
 ---
@@ -96,13 +106,16 @@ vcutter/
 │   ├── commands/
 │   │   ├── project.ts            # invoke('save_project'), invoke('load_project')
 │   │   ├── video.ts              # invoke('probe_video'), invoke('get_hw_accel')
-│   │   └── export.ts             # invoke('export_clip'), invoke('export_all'), invoke('open_folder')
+│   │   ├── export.ts             # invoke('export_clip'), invoke('export_all'), invoke('open_folder')
+│   │   └── telegram.ts           # invoke wrappers for all Telegram commands
 │   ├── store/
-│   │   └── projectStore.tsx       # React context: project state, auto-save
+│   │   ├── projectStore.tsx       # React context: project state, auto-save
+│   │   └── telegramStore.tsx      # React context: Telegram settings, queue, scheduler
 │   ├── views/
 │   │   ├── WelcomeView.tsx       # Import source video with file dialog + ffprobe
 │   │   ├── ClipEditorView.tsx    # Main editor: preview + clip list + overlays + media info
-│   │   └── ExportView.tsx        # Export panel with clip selection, progress, output folder
+│   │   ├── ExportView.tsx        # Export panel with clip selection, progress, output folder, Telegram queue add
+│   │   └── TelegramView.tsx      # Telegram settings, queue management, missed items, batch scheduling
 │   ├── components/
 │   │   ├── VideoPlayer.tsx       # HTML5 <video> wrapper with controls, markers, seek
 │   │   ├── ClipList.tsx          # Sidebar: list of clips with add button
@@ -131,6 +144,13 @@ vcutter/
 | `export_clip` | `ClipExportOptions + Channel` | `()` | Runs FFmpeg for single clip, emits progress via Channel |
 | `export_all` | `Vec<ClipExportOptions> + Channel` | `()` | Queues all clips, sequential export, continues on error |
 | `open_folder` | `path: String` | `()` | Opens output folder in OS file manager |
+| `validate_telegram_bot` | `bot_token, chat_id: String` | `String (chat info)` | Validates bot token + chat ID via getChat API |
+| `send_telegram_video` | `bot_token, chat_id, file_path, caption, options` | `String (message_id)` | Uploads video via Telegram Bot API with multipart |
+| `get_telegram_file_size` | `file_path: String` | `u64` | Returns file size in bytes (used for 50 MB check) |
+| `save_telegram_settings` | `settings: TelegramSettings` | `()` | Saves Telegram config to JSON in app data dir |
+| `load_telegram_settings` | none | `TelegramSettings` | Loads Telegram config from JSON in app data dir |
+| `save_telegram_queue` | `queue: Vec<QueueItem>` | `()` | Saves queue to JSON in app data dir |
+| `load_telegram_queue` | none | `Vec<QueueItem>` | Loads queue from JSON in app data dir |
 
 ### FFmpeg Pipeline (per clip)
 
@@ -213,6 +233,7 @@ Frontend                          Rust (export_clip / export_all)
 - [x] Milestone 6: Project save/load with auto-save
 - [x] Milestone 7: Professional UX polish (error messages, info bar, HW status, progress)
 - [x] Milestone 8: Packaging and deployment documentation (see DEPLOY.md)
+- [x] Milestone 9: Telegram Scheduled Publishing (Bot API, queue, scheduler, missed items, 50 MB limit)
 
 ### Build Note
 On Windows, Rust compilation requires MSVC environment. Run builds via:
@@ -227,10 +248,68 @@ cmd /c "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxili
 - No multi-track timeline
 - No transitions/effects library
 - No preview timeline waveform visualization
+- Telegram Bot API 50 MB file size limit; larger videos are blocked with a warning
+- Video is loaded entirely into memory for multipart upload (no streaming from disk)
+- Scheduler runs only while app is open; missed items are detected on next launch
 
 ---
 
-## [DEPLOYMENT]
+## [TELEGRAM_PUBLISHER]
+
+### Architecture
+
+```
+Frontend (TelegramView.tsx)               Rust Backend (lib.rs)
+       |                                        |
+       |-- validate_telegram_bot(token, chat)-->|  POST /bot{token}/getChat
+       |   <--String (chat title)-------------- |  Parse JSON response
+       |                                        |
+       |-- send_telegram_video(...) ----------->|  POST /bot{token}/sendVideo
+       |   <--String (message_id)-------------  |  Multipart form (video bytes, caption, parse_mode=HTML)
+       |                                        |
+       |-- get_telegram_file_size(path) ------->|  tokio::fs::metadata
+       |   <--u64 (bytes)---------------------  |  50 MB check (block before upload)
+       |                                        |
+       |-- save/load_telegram_settings -------->|  JSON file in app_data_dir/telegram_settings.json
+       |-- save/load_telegram_queue ----------->|  JSON file in app_data_dir/telegram_queue.json
+```
+
+### Token Security
+- Bot token is masked in UI (first 4 + last 4 characters)
+- Full token is never logged by Rust backend
+- Token stored locally in JSON file (same as project data)
+
+### Queue States
+| State | Meaning |
+|---|---|
+| `pending` | Awaiting scheduled time |
+| `waiting` | Ready for upload (time reached, in queue) |
+| `uploading` | Upload in progress (set by scheduler) |
+| `published` | Successfully uploaded to Telegram |
+| `failed` | Upload failed (retryable) |
+| `missed` | Scheduled while app was closed |
+| `blocked_too_large` | File > 50 MB, not attempted |
+| `skipped` | User skipped the item |
+
+### Caption Template
+Supports placeholders replaced at publish time:
+- `{clipName}` — clip name/id
+- `{date}` — current date
+- `{time}` — current time
+- `{duration}` — video duration
+- `{fileName}` — output file name
+
+### Scheduler
+- Polls every 30 seconds via `setInterval`
+- Checks for items with `scheduledTime <= now` and `status === "pending"`
+- Marks them as `uploading`, calls `send_telegram_video`, updates status to `published` or `failed`
+- On app load: loads queue, marks items with `scheduledTime <= now` as `missed`
+
+### Dependencies
+- `reqwest` (Rust): HTTP client with multipart support for Telegram API calls
+- `tokio` (Rust): Async runtime for HTTP requests and file I/O
+
+---
 
 See [DEPLOY.md](./DEPLOY.md) for complete deployment instructions covering:
 - Prerequisites (Node.js, Rust, FFmpeg)

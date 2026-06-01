@@ -645,6 +645,231 @@ async fn open_folder(path: String) -> Result<(), String> {
     Ok(())
 }
 
+fn mask_token(token: &str) -> String {
+    if token.len() <= 8 {
+        return "****".to_string();
+    }
+    let prefix = &token[..4];
+    let suffix = &token[token.len() - 4..];
+    format!("{}...{}", prefix, suffix)
+}
+
+const TELEGRAM_UPLOAD_LIMIT: u64 = 50 * 1024 * 1024;
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct TelegramSettings {
+    pub enabled: bool,
+    pub bot_token: String,
+    pub chat_id: String,
+    pub caption_template: String,
+    pub silent: bool,
+    pub protect_content: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct TelegramQueueItem {
+    pub id: String,
+    pub clip_name: String,
+    pub file_path: String,
+    pub file_size: u64,
+    pub scheduled_time: String,
+    pub caption: String,
+    pub status: String,
+    pub error: Option<String>,
+    pub created_at: String,
+}
+
+#[tauri::command]
+async fn validate_telegram_bot(token: String, chat_id: String) -> Result<String, String> {
+    log::info!("Validating Telegram bot token={}", mask_token(&token));
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+
+    let get_me_url = format!("https://api.telegram.org/bot{}/getMe", token);
+    let resp = client
+        .get(&get_me_url)
+        .send()
+        .await
+        .map_err(|e| format!("Network error: {}. Check your internet connection.", e))?;
+
+    let body: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|_| "Invalid response from Telegram API. Check your bot token.".to_string())?;
+
+    if !body["ok"].as_bool().unwrap_or(false) {
+        let desc = body["description"].as_str().unwrap_or("Unknown error");
+        return Err(format!("Telegram API error: {}", desc));
+    }
+
+    let bot_name = body["result"]["first_name"].as_str().unwrap_or("Unknown bot");
+
+    // Validate chat access
+    let chat_url = format!("https://api.telegram.org/bot{}/getChat?chat_id={}", token, chat_id);
+    let chat_resp = client
+        .get(&chat_url)
+        .send()
+        .await
+        .map_err(|e| format!("Network error while checking chat: {}", e))?;
+
+    let chat_body: serde_json::Value = chat_resp
+        .json()
+        .await
+        .map_err(|_| "Invalid response from Telegram API.".to_string())?;
+
+    if !chat_body["ok"].as_bool().unwrap_or(false) {
+        let desc = chat_body["description"].as_str().unwrap_or("Unknown error");
+        return Err(format!("Chat access error: {}. Make sure the bot is added to the chat and has permission to post.", desc));
+    }
+
+    let chat_title = chat_body["result"]["title"]
+        .as_str()
+        .or_else(|| chat_body["result"]["first_name"].as_str())
+        .unwrap_or("Unknown chat");
+
+    log::info!(
+        "Bot '{}' validated for chat '{}' ({})",
+        bot_name,
+        chat_title,
+        chat_id
+    );
+
+    Ok(format!("Connected as @{} to \"{}\"", bot_name, chat_title))
+}
+
+#[tauri::command]
+async fn send_telegram_video(
+    token: String,
+    chat_id: String,
+    video_path: String,
+    caption: String,
+    silent: bool,
+    protect_content: bool,
+) -> Result<(), String> {
+    log::info!(
+        "Sending video to chat_id={} path={} (token={})",
+        chat_id,
+        video_path,
+        mask_token(&token)
+    );
+
+    let path = std::path::Path::new(&video_path);
+    if !path.exists() {
+        return Err(format!("File not found: {}", video_path));
+    }
+
+    let file_size = std::fs::metadata(&video_path)
+        .map(|m| m.len())
+        .map_err(|e| format!("Cannot read file: {}", e))?;
+
+    if file_size > TELEGRAM_UPLOAD_LIMIT && file_size > 50 * 1024 * 1024 {
+        return Err(format!(
+            "This file is too large for Telegram Bot API upload ({} MB). \
+             Maximum is 50 MB. Export a Telegram-optimized version or reduce bitrate/resolution.",
+            file_size / (1024 * 1024)
+        ));
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(300))
+        .build()
+        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+
+    let url = format!("https://api.telegram.org/bot{}/sendVideo", token);
+
+    let file_bytes = tokio::fs::read(&video_path)
+        .await
+        .map_err(|e| format!("Failed to read video file: {}", e))?;
+
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("video.mp4");
+
+    let part = reqwest::multipart::Part::bytes(file_bytes)
+        .file_name(file_name.to_string())
+        .mime_str("video/mp4")
+        .map_err(|_| "Invalid MIME type".to_string())?;
+
+    let mut form = reqwest::multipart::Form::new()
+        .part("video", part)
+        .text("chat_id", chat_id.clone())
+        .text("caption", caption)
+        .text("parse_mode", "HTML")
+        .text("supports_streaming", "true");
+
+    if silent {
+        form = form.text("disable_notification", "true");
+    }
+    if protect_content {
+        form = form.text("protect_content", "true");
+    }
+
+    let resp = client
+        .post(&url)
+        .multipart(form)
+        .send()
+        .await
+        .map_err(|e| format!("Upload failed: {}", e))?;
+
+    let body: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|_| "Invalid response from Telegram API.".to_string())?;
+
+    if !body["ok"].as_bool().unwrap_or(false) {
+        let desc = body["description"].as_str().unwrap_or("Unknown error");
+        return Err(format!("Telegram upload failed: {}", desc));
+    }
+
+    log::info!("Video sent successfully to chat_id={}", chat_id);
+    Ok(())
+}
+
+#[tauri::command]
+async fn get_telegram_file_size(path: String) -> Result<u64, String> {
+    let metadata = std::fs::metadata(&path)
+        .map_err(|e| format!("Cannot read file: {}", e))?;
+    Ok(metadata.len())
+}
+
+#[tauri::command]
+async fn save_telegram_settings(path: String, settings: TelegramSettings) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
+    std::fs::write(&path, &json).map_err(|e| format!("Failed to save settings: {}", e))?;
+    log::info!("Telegram settings saved");
+    Ok(())
+}
+
+#[tauri::command]
+async fn load_telegram_settings(path: String) -> Result<TelegramSettings, String> {
+    let json = std::fs::read_to_string(&path)
+        .map_err(|e| format!("Failed to load Telegram settings: {}", e))?;
+    let settings: TelegramSettings =
+        serde_json::from_str(&json).map_err(|_| "Invalid settings file".to_string())?;
+    Ok(settings)
+}
+
+#[tauri::command]
+async fn save_telegram_queue(path: String, queue: Vec<TelegramQueueItem>) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(&queue).map_err(|e| e.to_string())?;
+    std::fs::write(&path, &json).map_err(|e| format!("Failed to save queue: {}", e))?;
+    log::info!("Telegram queue saved ({} items)", queue.len());
+    Ok(())
+}
+
+#[tauri::command]
+async fn load_telegram_queue(path: String) -> Result<Vec<TelegramQueueItem>, String> {
+    let json = std::fs::read_to_string(&path)
+        .map_err(|e| format!("Failed to load Telegram queue: {}", e))?;
+    let queue: Vec<TelegramQueueItem> =
+        serde_json::from_str(&json).map_err(|_| "Invalid queue file".to_string())?;
+    Ok(queue)
+}
+
 pub fn run() {
     let hw_accel = detect_hw_accel();
 
@@ -668,6 +893,13 @@ pub fn run() {
             save_project,
             load_project,
             open_folder,
+            validate_telegram_bot,
+            send_telegram_video,
+            get_telegram_file_size,
+            save_telegram_settings,
+            load_telegram_settings,
+            save_telegram_queue,
+            load_telegram_queue,
         ])
         .run(tauri::generate_context!())
         .expect("error while running VCutter");

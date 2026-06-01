@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { Channel } from "@tauri-apps/api/core";
 import { useProject } from "../store/projectStore";
+import { useTelegram } from "../store/telegramStore";
 import { exportAll, openFolder } from "../commands/export";
 import ExportProgress from "../components/ExportProgress";
 import type { ExportStatus } from "../types";
@@ -25,6 +26,8 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
     exportStatuses,
     saveProject,
   } = useProject();
+
+  const { addToQueue, saveQueue } = useTelegram();
 
   const [exporting, setExporting] = useState(false);
   const [clipSelection, setClipSelection] = useState<Record<string, boolean>>({});
@@ -131,6 +134,22 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
     }
   };
 
+  const handleAddToTelegram = () => {
+    const items = Object.values(exportStatuses)
+      .filter((s) => s.status === "done" && s.outputPath)
+      .map((s) => ({
+        clipName: s.clipId,
+        filePath: s.outputPath!,
+        fileSize: 0,
+      }));
+    if (items.length > 0) {
+      addToQueue(items);
+      saveQueue();
+    }
+  };
+
+  const hasDoneExports = Object.values(exportStatuses).some((s) => s.status === "done");
+
   const handleOpenFolder = useCallback((path: string) => {
     openFolder(path).catch(console.error);
   }, []);
@@ -195,6 +214,11 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
               >
                 {exporting ? "Exporting..." : "Export Selected"}
               </button>
+              {hasDoneExports && (
+                <button className="btn btn-secondary" onClick={handleAddToTelegram}>
+                  Add to Telegram Queue
+                </button>
+              )}
               <button className="btn btn-secondary" onClick={onExportComplete}>
                 Back to Editor
               </button>
