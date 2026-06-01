@@ -1,26 +1,88 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ProjectData } from "../types";
+import type { ProjectData, VideoInfo, Clip } from "../types";
+
+function clipToRust(c: Clip) {
+  return {
+    id: c.id,
+    name: c.name,
+    in_point: c.inPoint,
+    out_point: c.outPoint,
+    publish_enabled: c.publishEnabled,
+    caption: c.caption,
+    scheduled_at: c.scheduledAt,
+    export_status: c.exportStatus,
+    exported_file_path: c.exportedFilePath,
+    telegram_queue_item_id: c.telegramQueueItemId,
+  };
+}
+
+function clipFromRust(c: {
+  id: string;
+  name: string;
+  in_point: number;
+  out_point: number;
+  publish_enabled: boolean;
+  caption: string;
+  scheduled_at: string;
+  export_status: string;
+  exported_file_path: string;
+  telegram_queue_item_id: string;
+}): Clip {
+  return {
+    id: c.id,
+    name: c.name,
+    inPoint: c.in_point,
+    outPoint: c.out_point,
+    publishEnabled: c.publish_enabled,
+    caption: c.caption,
+    scheduledAt: c.scheduled_at,
+    exportStatus: c.export_status as Clip["exportStatus"],
+    exportedFilePath: c.exported_file_path,
+    telegramQueueItemId: c.telegram_queue_item_id,
+  };
+}
+
+function videoToRust(v: VideoInfo) {
+  return {
+    path: v.path,
+    duration: v.duration,
+    width: v.width,
+    height: v.height,
+    fps: v.fps,
+    codec: v.codec,
+    audio_codec: v.audioCodec,
+  };
+}
+
+function videoFromRust(v: {
+  path: string;
+  duration: number;
+  width: number;
+  height: number;
+  fps: number;
+  codec: string;
+  audio_codec: string;
+}): VideoInfo {
+  return {
+    path: v.path,
+    duration: v.duration,
+    width: v.width,
+    height: v.height,
+    fps: v.fps,
+    codec: v.codec,
+    audioCodec: v.audio_codec,
+  };
+}
 
 export async function saveProject(path: string, data: ProjectData): Promise<void> {
   await invoke("save_project", {
     path,
     data: {
-      source_video: data.sourceVideo
-        ? {
-            path: data.sourceVideo.path,
-            duration: data.sourceVideo.duration,
-            width: data.sourceVideo.width,
-            height: data.sourceVideo.height,
-            fps: data.sourceVideo.fps,
-            codec: data.sourceVideo.codec,
-            audio_codec: data.sourceVideo.audioCodec,
-          }
-        : null,
-      clips: data.clips.map((c) => ({
-        id: c.id,
-        name: c.name,
-        in_point: c.inPoint,
-        out_point: c.outPoint,
+      source_video: null,
+      clips: [],
+      source_videos: data.sourceVideos.map((sv) => ({
+        video: videoToRust(sv.video),
+        clips: sv.clips.map(clipToRust),
       })),
       overlay: {
         logo_enabled: data.overlay.logoEnabled,
@@ -40,7 +102,7 @@ export async function saveProject(path: string, data: ProjectData): Promise<void
 }
 
 export async function loadProject(path: string): Promise<ProjectData> {
-  const result = await invoke<{
+  type RustProjectData = {
     source_video: {
       path: string;
       duration: number;
@@ -50,7 +112,41 @@ export async function loadProject(path: string): Promise<ProjectData> {
       codec: string;
       audio_codec: string;
     } | null;
-    clips: { id: string; name: string; in_point: number; out_point: number }[];
+    clips: {
+      id: string;
+      name: string;
+      in_point: number;
+      out_point: number;
+      publish_enabled: boolean;
+      caption: string;
+      scheduled_at: string;
+      export_status: string;
+      exported_file_path: string;
+      telegram_queue_item_id: string;
+    }[];
+    source_videos: {
+      video: {
+        path: string;
+        duration: number;
+        width: number;
+        height: number;
+        fps: number;
+        codec: string;
+        audio_codec: string;
+      };
+      clips: {
+        id: string;
+        name: string;
+        in_point: number;
+        out_point: number;
+        publish_enabled: boolean;
+        caption: string;
+        scheduled_at: string;
+        export_status: string;
+        exported_file_path: string;
+        telegram_queue_item_id: string;
+      }[];
+    }[];
     overlay: {
       logo_enabled: boolean;
       logo_path: string;
@@ -64,25 +160,16 @@ export async function loadProject(path: string): Promise<ProjectData> {
     intro_path: string;
     outro_path: string;
     output_path: string;
-  }>("load_project", { path });
+  };
+
+  const result = await invoke<RustProjectData>("load_project", { path });
 
   return {
-    sourceVideo: result.source_video
-      ? {
-          path: result.source_video.path,
-          duration: result.source_video.duration,
-          width: result.source_video.width,
-          height: result.source_video.height,
-          fps: result.source_video.fps,
-          codec: result.source_video.codec,
-          audioCodec: result.source_video.audio_codec,
-        }
-      : null,
-    clips: result.clips.map((c) => ({
-      id: c.id,
-      name: c.name,
-      inPoint: c.in_point,
-      outPoint: c.out_point,
+    sourceVideo: null,
+    clips: [],
+    sourceVideos: result.source_videos.map((sv) => ({
+      video: videoFromRust(sv.video),
+      clips: sv.clips.map(clipFromRust),
     })),
     overlay: {
       logoEnabled: result.overlay.logo_enabled,

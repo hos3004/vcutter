@@ -3,6 +3,12 @@ export interface Clip {
   name: string;
   inPoint: number;
   outPoint: number;
+  publishEnabled: boolean;
+  caption: string;
+  scheduledAt: string;
+  exportStatus: "none" | "pending" | "exporting" | "done" | "error";
+  exportedFilePath: string;
+  telegramQueueItemId: string;
 }
 
 export interface VideoInfo {
@@ -13,6 +19,11 @@ export interface VideoInfo {
   fps: number;
   codec: string;
   audioCodec: string;
+}
+
+export interface SourceVideo {
+  video: VideoInfo;
+  clips: Clip[];
 }
 
 export interface OverlaySettings {
@@ -27,8 +38,9 @@ export interface OverlaySettings {
 }
 
 export interface ProjectData {
-  sourceVideo: VideoInfo | null;
-  clips: Clip[];
+  sourceVideo?: VideoInfo | null;
+  clips?: Clip[];
+  sourceVideos: SourceVideo[];
   overlay: OverlaySettings;
   introPath: string;
   outroPath: string;
@@ -64,4 +76,14 @@ export interface ExportStatus {
   progress: number;
   error?: string;
   outputPath?: string;
+}
+
+export interface BatchState {
+  isRunning: boolean;
+  currentSourceIndex: number;
+  currentClipIndex: number;
+  totalClips: number;
+  completedClips: number;
+  statuses: Record<string, ExportStatus>;
+  interrupted: boolean;
 }

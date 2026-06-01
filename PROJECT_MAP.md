@@ -30,7 +30,7 @@
 User opens app
     |
     v
-[Welcome Screen] ----> [Import Source Video]
+[Welcome Screen] ----> [Import Source Video(s)]
     |                       |
     |               Native file picker (.mp4, .mov, .avi, .mkv)
     |                       |
@@ -39,24 +39,30 @@ User opens app
     |                       |
     |                       v
     |              Video Preview (HTML5 <video> element)
+    |              Add more videos via Source Video List sidebar
     |
     v
 [Clip Editor View]
-    |-- Clip List (sidebar): create, rename, delete clips
-    |-- Each clip: In point, Out point, Name
+    |-- Source Video List (left sidebar): add/switch/remove source videos
+    |-- Clip List (right sidebar): create, rename, delete clips per source
+    |-- Each clip: In point, Out point, Name, Publish toggle, Caption, Schedule time
     |-- Preview shows selected clip range (video scrubber)
     |-- Logo overlay toggle + PNG import
     |-- Text overlay toggle + text input
     |-- Intro video optional import
     |-- Outro video optional import
+    |-- Batch caption template: apply {clipName}, {date}, {time} to all clips
+    |-- Process All: sequential export across all sources + Telegram queue
     |
     v
 [Export Panel]
+    |-- Source video selector (when multiple sources)
     |-- Select all clips / individual clips
     |-- Output folder picker
     |-- Export button
     |-- Per-clip progress bar (0-100%)
     |-- Status: Queued / Exporting / Done / Error
+    |-- Add to Telegram Queue button (for completed exports)
     |
     v
 [Export Pipeline (Rust)]
@@ -67,6 +73,15 @@ User opens app
     |     4. Concat intro + clip + outro (if provided)
     |     5. Encode to MP4 (HW accel or libx264 fallback)
     |     6. Emit progress events to frontend
+    |
+    v
+[Batch Production (Process All)]
+    |-- For each source video, for each clip:
+    |     1. Export via FFmpeg (same pipeline as above)
+    |     2. If clip.publishEnabled, add to Telegram queue with clip.caption + clip.scheduledAt
+    |     3. Show progress overlay (completed / total)
+    |     4. On completion: save queue + save project
+    |     5. If app closes mid-batch, show interrupted state on next launch
     |
     v
 [Done] -- Output folder opens automatically (optional)
@@ -102,24 +117,25 @@ vcutter/
 ├── src/
 │   ├── main.tsx                  # React entry
 │   ├── App.tsx                   # Root layout, view router with ProjectProvider
-│   ├── types.ts                  # Shared TypeScript types
+│   ├── types.ts                  # Shared TypeScript types (includes SourceVideo, BatchState)
 │   ├── commands/
 │   │   ├── project.ts            # invoke('save_project'), invoke('load_project')
 │   │   ├── video.ts              # invoke('probe_video'), invoke('get_hw_accel')
 │   │   ├── export.ts             # invoke('export_clip'), invoke('export_all'), invoke('open_folder')
 │   │   └── telegram.ts           # invoke wrappers for all Telegram commands
 │   ├── store/
-│   │   ├── projectStore.tsx       # React context: project state, auto-save
+│   │   ├── projectStore.tsx       # React context: sourceVideos[], clip publish fields, batch state, auto-save
 │   │   └── telegramStore.tsx      # React context: Telegram settings, queue, scheduler
 │   ├── views/
-│   │   ├── WelcomeView.tsx       # Import source video with file dialog + ffprobe
-│   │   ├── ClipEditorView.tsx    # Main editor: preview + clip list + overlays + media info
+│   │   ├── WelcomeView.tsx       # Import source video(s) with file dialog + ffprobe
+│   │   ├── ClipEditorView.tsx    # Main editor: source list, preview, clip list, batch progress, process-all
 │   │   ├── ExportView.tsx        # Export panel with clip selection, progress, output folder, Telegram queue add
 │   │   └── TelegramView.tsx      # Telegram settings, queue management, missed items, batch scheduling
 │   ├── components/
 │   │   ├── VideoPlayer.tsx       # HTML5 <video> wrapper with controls, markers, seek
-│   │   ├── ClipList.tsx          # Sidebar: list of clips with add button
-│   │   ├── ClipItem.tsx          # Single clip row: name, in/out, select, remove
+│   │   ├── SourceVideoList.tsx   # Left sidebar: list of source videos with add/switch/remove
+│   │   ├── ClipList.tsx          # Sidebar: list of clips with add button, caption template batch tool
+│   │   ├── ClipItem.tsx          # Single clip row: name, in/out, publish toggle, caption, schedule, export status
 │   │   ├── TimeInput.tsx         # HH:MM:SS.mmm input component
 │   │   ├── OverlayPanel.tsx      # Logo + text overlay + intro/outro settings
 │   │   ├── ExportProgress.tsx    # Per-clip progress bar, status, open folder
@@ -234,6 +250,7 @@ Frontend                          Rust (export_clip / export_all)
 - [x] Milestone 7: Professional UX polish (error messages, info bar, HW status, progress)
 - [x] Milestone 8: Packaging and deployment documentation (see DEPLOY.md)
 - [x] Milestone 9: Telegram Scheduled Publishing (Bot API, queue, scheduler, missed items, 50 MB limit)
+- [ ] Milestone 10: Batch Production & Telegram Scheduling Workflow (multi-video workspace, clip-level publish fields, batch scheduling tools, "Process All" button with sequential export + Telegram queue integration, interrupted batch handling, backward-compatible data model upgrade)
 
 ### Build Note
 On Windows, Rust compilation requires MSVC environment. Run builds from:
@@ -286,13 +303,13 @@ The `open_folder` command (which intentionally opens Explorer) is unaffected.
 ### Limitations
 - FFmpeg/FFprobe must be installed and available in PATH (not bundled as sidecar yet)
 - Font file for text overlay uses FFmpeg default font (no custom font selection)
-- Single source video per project (no multi-source)
 - No multi-track timeline
 - No transitions/effects library
 - No preview timeline waveform visualization
 - Telegram Bot API 50 MB file size limit; larger videos are blocked with a warning
 - Video is loaded entirely into memory for multipart upload (no streaming from disk)
 - Scheduler runs only while app is open; missed items are detected on next launch
+- Batch "Process All" does not auto-resume interrupted batches; user must review and re-run manually
 
 ---
 
@@ -350,6 +367,126 @@ Supports placeholders replaced at publish time:
 ### Dependencies
 - `reqwest` (Rust): HTTP client with multipart support for Telegram API calls
 - `tokio` (Rust): Async runtime for HTTP requests and file I/O
+
+---
+
+## [BATCH_PRODUCTION_WORKFLOW]
+
+### Data Model Migration
+
+Old format (pre-Milestone 10):
+```json
+{
+  "source_video": { "path": "...", "duration": 120.0, ... },
+  "clips": [{ "id": "c1", "name": "Clip 1", "in_point": 0.0, "out_point": 30.0 }],
+  "overlay": { ... },
+  "intro_path": "",
+  "outro_path": "",
+  "output_path": ""
+}
+```
+
+New format (Milestone 10):
+```json
+{
+  "source_videos": [{
+    "video": { "path": "...", "duration": 120.0, ... },
+    "clips": [{
+      "id": "c1", "name": "Clip 1",
+      "in_point": 0.0, "out_point": 30.0,
+      "publish_enabled": false,
+      "caption": "",
+      "scheduled_at": "",
+      "export_status": "none",
+      "exported_file_path": "",
+      "telegram_queue_item_id": ""
+    }]
+  }],
+  "overlay": { ... },
+  "intro_path": "",
+  "outro_path": "",
+  "output_path": ""
+}
+```
+
+**Backward compatibility:** On load, if `source_videos` is empty but `source_video` exists, Rust backend wraps the old fields into a single `SourceVideo`. Frontend also handles the same case in `loadFromProject`.
+
+### Clip Extended Fields
+
+| Field | Type | Default | Purpose |
+|---|---|---|---|
+| `publish_enabled` | `boolean` | `false` | Whether to publish to Telegram after Process All export |
+| `caption` | `string` | `""` | Custom caption (blank = use template from Telegram settings) |
+| `scheduled_at` | `string` (ISO) | `""` | Scheduled publish time (empty = publish immediately) |
+| `export_status` | `"none" \| "pending" \| "exporting" \| "done" \| "error"` | `"none"` | Current export status in batch |
+| `exported_file_path` | `string` | `""` | Path to exported file after batch export |
+| `telegram_queue_item_id` | `string` | `""` | ID of the Telegram queue item (if added via batch) |
+
+### Batch State
+
+```typescript
+interface BatchState {
+  isRunning: boolean;
+  currentSourceIndex: number;
+  currentClipIndex: number;
+  totalClips: number;
+  completedClips: number;
+  statuses: Record<string, ExportStatus>;
+  interrupted: boolean;
+}
+```
+
+Persisted in project store (in-memory only, not saved to JSON). On next launch, `interrupted` flag is lost (intentional — no auto-resume).
+
+### Process All Flow
+
+```
+1. User clicks "Process All" in editor sidebar
+2. Collect all clips from all source videos
+3. Set batchState.isRunning = true
+4. For each (sourceVideo, clip):
+   a. Export via FFmpeg (single clip)
+   b. On done: update clip.exportStatus = "done", clip.exportedFilePath = outputPath
+   c. If clip.publishEnabled:
+      - Add to Telegram queue with clip.caption (or template) and clip.scheduledAt
+      - Set clip.telegramQueueItemId
+   d. Update batch progress overlay
+5. On completion: set batchState.isRunning = false
+6. Save queue + save project
+```
+
+### Batch Tools in ClipList
+
+**Caption Template:** Apply a template string (with `{clipName}`, `{date}`, `{time}` placeholders) to all clips' caption fields in the current source.
+
+### UI Components
+
+| Component | Location | Purpose |
+|---|---|---|
+| `SourceVideoList` | Left sidebar | Lists source videos, add/switch/remove |
+| `ClipItem` publish fields | Clip cards | Publish toggle, caption input, schedule time picker, export status badge |
+| `ClipList` caption tool | Clip list header | "Captions" button → template input → Apply to All |
+| Batch Progress Overlay | Editor view | Modal overlay showing progress bar + status list + completed/total |
+| `batch-indicator` | App header | Compact "Batch: 3/10" indicator during processing |
+
+### Rust Backend Changes
+
+- `Clip` struct: Added `publish_enabled`, `caption`, `scheduled_at`, `export_status`, `exported_file_path`, `telegram_queue_item_id` (all with `#[serde(default)]`)
+- `ProjectData`: Added `source_videos: Vec<SourceVideo>` (with `#[serde(default)]`)
+- `load_project`: After deserialization, if `source_videos` is empty and `source_video` is Some, wrap into a single SourceVideo
+- `save_project`: Serializes `source_videos` array (writes new format always)
+
+### Verification Steps
+
+1. `npx tsc -b` — TypeScript compiles
+2. `npx vite build` — Vite bundles
+3. `cargo check` — Rust compiles
+4. `npx tauri build` — Full build
+5. Manual smoke: open old project file → loads successfully as single source
+6. Manual smoke: add multiple sources → switch between them → clips preserved per source
+7. Manual smoke: clip publish toggle → set caption + schedule → Process All → exported + queued
+8. Manual smoke: batch progress overlay shows during processing
+9. Manual smoke: Export view shows source selector when multiple sources
 
 ---
 

@@ -14,8 +14,10 @@ interface ExportViewProps {
 
 export default function ExportView({ onExportComplete }: ExportViewProps) {
   const {
-    clips,
+    sourceVideos,
+    currentSourceIndex,
     sourceVideo,
+    clips,
     overlay,
     introPath,
     outroPath,
@@ -25,6 +27,7 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
     updateExportStatus,
     exportStatuses,
     saveProject,
+    switchSource,
   } = useProject();
 
   const { addToQueue, saveQueue } = useTelegram();
@@ -159,7 +162,28 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
       <div className="export-layout">
         <div className="export-settings">
           <div className="card">
-            <div className="card-title">Export Settings</div>
+            <div className="card-title">
+              Export Settings
+              {sourceVideos.length > 1 && (
+                <span className="card-title-sub"> ({sourceVideo?.path.split(/[\\/]/).pop()})</span>
+              )}
+            </div>
+            {sourceVideos.length > 1 && (
+              <div className="export-source-selector">
+                <label className="field-label">Source video</label>
+                <select
+                  className="text-input"
+                  value={currentSourceIndex}
+                  onChange={(e) => switchSource(parseInt(e.target.value))}
+                >
+                  {sourceVideos.map((sv, idx) => (
+                    <option key={idx} value={idx}>
+                      {sv.video.path.split(/[\\/]/).pop()} ({sv.clips.length} clips)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="export-clip-selection">
               <label className="checkbox-label">
                 <input

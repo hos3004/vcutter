@@ -9,10 +9,10 @@ import TelegramView from "./views/TelegramView";
 
 function AppContent() {
   const [currentView, setCurrentView] = useState<View>("welcome");
-  const { sourceVideo } = useProject();
+  const { sourceVideos, batchState } = useProject();
   const { missedItems } = useTelegram();
 
-  const hasVideo = sourceVideo !== null;
+  const hasVideo = sourceVideos.length > 0;
 
   const handleVideoImported = () => {
     setCurrentView("editor");
@@ -27,6 +27,9 @@ function AppContent() {
       <header className="app-header">
         <div className="app-header-content">
           <span className="app-title">VCutter</span>
+          {batchState.isRunning && (
+            <span className="batch-indicator">Batch: {batchState.completedClips}/{batchState.totalClips}</span>
+          )}
         </div>
         <nav className="app-nav">
           <button

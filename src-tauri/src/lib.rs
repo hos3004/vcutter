@@ -42,6 +42,24 @@ pub struct Clip {
     pub name: String,
     pub in_point: f64,
     pub out_point: f64,
+    #[serde(default)]
+    pub publish_enabled: bool,
+    #[serde(default)]
+    pub caption: String,
+    #[serde(default)]
+    pub scheduled_at: String,
+    #[serde(default)]
+    pub export_status: String,
+    #[serde(default)]
+    pub exported_file_path: String,
+    #[serde(default)]
+    pub telegram_queue_item_id: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct SourceVideo {
+    pub video: VideoInfo,
+    pub clips: Vec<Clip>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -58,8 +76,12 @@ pub struct OverlaySettings {
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct ProjectData {
+    #[serde(default)]
     pub source_video: Option<VideoInfo>,
+    #[serde(default)]
     pub clips: Vec<Clip>,
+    #[serde(default)]
+    pub source_videos: Vec<SourceVideo>,
     pub overlay: OverlaySettings,
     pub intro_path: String,
     pub outro_path: String,
@@ -634,8 +656,17 @@ async fn save_project(path: String, data: ProjectData) -> Result<(), String> {
 #[tauri::command]
 async fn load_project(path: String) -> Result<ProjectData, String> {
     let json = std::fs::read_to_string(&path).map_err(|e| format!("Failed to load project: {}", e))?;
-    let data: ProjectData =
+    let mut data: ProjectData =
         serde_json::from_str(&json).map_err(|e| format!("Failed to parse project: {}", e))?;
+    // Backward compatibility: migrate old single-video format to multi-video
+    if data.source_videos.is_empty() {
+        if let Some(video) = data.source_video.clone() {
+            data.source_videos.push(SourceVideo {
+                video,
+                clips: data.clips.clone(),
+            });
+        }
+    }
     Ok(data)
 }
 

@@ -1,11 +1,27 @@
 import { createContext, useContext, useState, useCallback, useRef, useEffect } from "react";
 import type { ReactNode } from "react";
-import type { Clip, VideoInfo, OverlaySettings, ProjectData, ExportStatus } from "../types";
+import type { Clip, VideoInfo, OverlaySettings, ProjectData, SourceVideo, ExportStatus, BatchState } from "../types";
 import { getHwAccel } from "../commands/video";
 import { saveProject as saveProjectCmd } from "../commands/project";
 
 function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function defaultClip(overrides?: Partial<Clip>): Clip {
+  return {
+    id: generateId(),
+    name: "Clip 1",
+    inPoint: 0,
+    outPoint: 30,
+    publishEnabled: false,
+    caption: "",
+    scheduledAt: "",
+    exportStatus: "none",
+    exportedFilePath: "",
+    telegramQueueItemId: "",
+    ...overrides,
+  };
 }
 
 function defaultOverlay(): OverlaySettings {
@@ -21,7 +37,21 @@ function defaultOverlay(): OverlaySettings {
   };
 }
 
+function defaultBatchState(): BatchState {
+  return {
+    isRunning: false,
+    currentSourceIndex: 0,
+    currentClipIndex: 0,
+    totalClips: 0,
+    completedClips: 0,
+    statuses: {},
+    interrupted: false,
+  };
+}
+
 interface ProjectContextValue {
+  sourceVideos: SourceVideo[];
+  currentSourceIndex: number;
   sourceVideo: VideoInfo | null;
   clips: Clip[];
   overlay: OverlaySettings;
@@ -31,7 +61,11 @@ interface ProjectContextValue {
   hwAccel: string;
   selectedClipId: string | null;
   exportStatuses: Record<string, ExportStatus>;
+  batchState: BatchState;
   setSourceVideo: (video: VideoInfo) => void;
+  addSourceVideo: (video: VideoInfo) => void;
+  removeSourceVideo: (index: number) => void;
+  switchSource: (index: number) => void;
   addClip: () => void;
   updateClip: (id: string, updates: Partial<Clip>) => void;
   removeClip: (id: string) => void;
@@ -46,13 +80,14 @@ interface ProjectContextValue {
   saveProject: () => Promise<void>;
   projectPath: string;
   setProjectPath: (path: string) => void;
+  setBatchState: (state: BatchState | ((prev: BatchState) => BatchState)) => void;
 }
 
 const ProjectContext = createContext<ProjectContextValue | null>(null);
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
-  const [sourceVideo, setSourceVideo] = useState<VideoInfo | null>(null);
-  const [clips, setClips] = useState<Clip[]>([]);
+  const [sourceVideos, setSourceVideos] = useState<SourceVideo[]>([]);
+  const [currentSourceIndex, setCurrentSourceIndex] = useState(0);
   const [overlay, setOverlay] = useState<OverlaySettings>(defaultOverlay);
   const [introPath, setIntroPath] = useState("");
   const [outroPath, setOutroPath] = useState("");
@@ -60,10 +95,15 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [hwAccel, setHwAccel] = useState("none");
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [exportStatuses, setExportStatuses] = useState<Record<string, ExportStatus>>({});
+  const [batchState, setBatchState] = useState<BatchState>(defaultBatchState);
   const [projectPath, setProjectPath] = useState("");
 
   const hwAccelInit = useRef(false);
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const currentSource = sourceVideos[currentSourceIndex] || null;
+  const sourceVideo = currentSource?.video || null;
+  const clips = currentSource?.clips || [];
 
   useEffect(() => {
     if (!hwAccelInit.current) {
@@ -74,43 +114,99 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   // Auto-save debounced
   useEffect(() => {
-    if (!projectPath || !sourceVideo) return;
+    if (!projectPath || sourceVideos.length === 0) return;
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     autoSaveTimer.current = setTimeout(() => {
-      const data: ProjectData = {
-        sourceVideo,
-        clips,
-        overlay,
-        introPath,
-        outroPath,
-        outputPath,
-      };
+      const data: ProjectData = toProjectData();
       saveProjectCmd(projectPath, data).catch(() => {});
     }, 2000);
     return () => {
       if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     };
-  }, [projectPath, sourceVideo, clips, overlay, introPath, outroPath, outputPath]);
+  }, [projectPath, sourceVideos, currentSourceIndex, overlay, introPath, outroPath, outputPath]);
+
+  const setSourceVideo = useCallback((video: VideoInfo) => {
+    setSourceVideos((prev) => {
+      if (prev.length === 0) {
+        return [{ video, clips: [] }];
+      }
+      const updated = [...prev];
+      updated[currentSourceIndex] = { ...updated[currentSourceIndex], video };
+      return updated;
+    });
+  }, [currentSourceIndex]);
+
+  const addSourceVideo = useCallback((video: VideoInfo) => {
+    setSourceVideos((prev) => [...prev, { video, clips: [] }]);
+    setCurrentSourceIndex(sourceVideos.length);
+    setSelectedClipId(null);
+    setExportStatuses({});
+  }, [sourceVideos.length]);
+
+  const removeSourceVideo = useCallback((index: number) => {
+    setSourceVideos((prev) => {
+      if (prev.length <= 1) return prev;
+      return prev.filter((_, i) => i !== index);
+    });
+    setCurrentSourceIndex((prev) => {
+      if (prev >= index && prev > 0) return prev - 1;
+      return prev;
+    });
+    setSelectedClipId(null);
+    setExportStatuses({});
+  }, []);
+
+  const switchSource = useCallback((index: number) => {
+    setCurrentSourceIndex(index);
+    setSelectedClipId(null);
+    setExportStatuses({});
+  }, []);
 
   const addClip = useCallback(() => {
-    const newClip: Clip = {
-      id: generateId(),
-      name: `Clip ${clips.length + 1}`,
-      inPoint: 0,
-      outPoint: sourceVideo ? Math.min(30, sourceVideo.duration) : 30,
-    };
-    setClips((prev) => [...prev, newClip]);
-    setSelectedClipId(newClip.id);
-  }, [clips.length, sourceVideo]);
+    setSourceVideos((prev) => {
+      const updated = [...prev];
+      const video = updated[currentSourceIndex];
+      if (!video) return prev;
+      const newClip = defaultClip({
+        name: `Clip ${video.clips.length + 1}`,
+        inPoint: 0,
+        outPoint: Math.min(30, video.video.duration),
+      });
+      updated[currentSourceIndex] = {
+        ...video,
+        clips: [...video.clips, newClip],
+      };
+      setSelectedClipId(newClip.id);
+      return updated;
+    });
+  }, [currentSourceIndex]);
 
   const updateClip = useCallback((id: string, updates: Partial<Clip>) => {
-    setClips((prev) => prev.map((c) => (c.id === id ? { ...c, ...updates } : c)));
-  }, []);
+    setSourceVideos((prev) => {
+      const updated = [...prev];
+      const video = updated[currentSourceIndex];
+      if (!video) return prev;
+      updated[currentSourceIndex] = {
+        ...video,
+        clips: video.clips.map((c) => (c.id === id ? { ...c, ...updates } : c)),
+      };
+      return updated;
+    });
+  }, [currentSourceIndex]);
 
   const removeClip = useCallback((id: string) => {
-    setClips((prev) => prev.filter((c) => c.id !== id));
+    setSourceVideos((prev) => {
+      const updated = [...prev];
+      const video = updated[currentSourceIndex];
+      if (!video) return prev;
+      updated[currentSourceIndex] = {
+        ...video,
+        clips: video.clips.filter((c) => c.id !== id),
+      };
+      return updated;
+    });
     setSelectedClipId((prev) => (prev === id ? null : prev));
-  }, []);
+  }, [currentSourceIndex]);
 
   const selectClip = useCallback((id: string | null) => {
     setSelectedClipId(id);
@@ -121,19 +217,35 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadFromProject = useCallback((data: ProjectData) => {
-    setSourceVideo(data.sourceVideo);
-    setClips(data.clips);
+    if (data.sourceVideos && data.sourceVideos.length > 0) {
+      setSourceVideos(data.sourceVideos);
+      setCurrentSourceIndex(0);
+    } else if (data.sourceVideo) {
+      // Backward compat: old single-video format
+      setSourceVideos([{ video: data.sourceVideo, clips: data.clips || [] }]);
+      setCurrentSourceIndex(0);
+    } else {
+      setSourceVideos([]);
+      setCurrentSourceIndex(0);
+    }
     setOverlay(data.overlay);
     setIntroPath(data.introPath);
     setOutroPath(data.outroPath);
     setOutputPath(data.outputPath);
     setSelectedClipId(null);
     setExportStatuses({});
+    setBatchState(defaultBatchState());
   }, []);
 
   const toProjectData = useCallback((): ProjectData => {
-    return { sourceVideo, clips, overlay, introPath, outroPath, outputPath };
-  }, [sourceVideo, clips, overlay, introPath, outroPath, outputPath]);
+    return {
+      sourceVideos,
+      overlay,
+      introPath,
+      outroPath,
+      outputPath,
+    };
+  }, [sourceVideos, overlay, introPath, outroPath, outputPath]);
 
   const saveProject = useCallback(async () => {
     if (!projectPath) return;
@@ -143,6 +255,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   return (
     <ProjectContext.Provider
       value={{
+        sourceVideos,
+        currentSourceIndex,
         sourceVideo,
         clips,
         overlay,
@@ -152,7 +266,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         hwAccel,
         selectedClipId,
         exportStatuses,
+        batchState,
         setSourceVideo,
+        addSourceVideo,
+        removeSourceVideo,
+        switchSource,
         addClip,
         updateClip,
         removeClip,
@@ -167,6 +285,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         saveProject,
         projectPath,
         setProjectPath,
+        setBatchState,
       }}
     >
       {children}

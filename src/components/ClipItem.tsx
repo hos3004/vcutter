@@ -51,6 +51,56 @@ export default function ClipItem({
           precise={precise}
         />
       </div>
+      <div className="clip-item-publish">
+        <label className="checkbox-label" onClick={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            checked={clip.publishEnabled}
+            onChange={(e) => onUpdate({ publishEnabled: e.target.checked })}
+          />
+          <span>Publish to Telegram</span>
+        </label>
+      </div>
+      {clip.publishEnabled && (
+        <div className="clip-item-publish-fields" onClick={(e) => e.stopPropagation()}>
+          <div className="field-group">
+            <label className="field-label">Caption</label>
+            <input
+              type="text"
+              className="text-input"
+              value={clip.caption}
+              onChange={(e) => onUpdate({ caption: e.target.value })}
+              placeholder="Leave blank to use template"
+              spellCheck={false}
+            />
+          </div>
+          <div className="field-group">
+            <label className="field-label">Schedule time</label>
+            <input
+              type="datetime-local"
+              className="text-input"
+              value={clip.scheduledAt ? new Date(new Date(clip.scheduledAt).getTime() - new Date(clip.scheduledAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ""}
+              onChange={(e) => {
+                const d = new Date(e.target.value);
+                onUpdate({ scheduledAt: d.toISOString() });
+              }}
+            />
+          </div>
+        </div>
+      )}
+      {clip.exportStatus !== "none" && clip.exportStatus !== "done" && clip.exportStatus !== "error" && (
+        <div className={`clip-export-status status-badge ${
+          clip.exportStatus === "exporting" ? "exporting" : clip.exportStatus === "pending" ? "queued" : clip.exportStatus === "done" ? "done" : "error"
+        }`}>
+          {clip.exportStatus}
+        </div>
+      )}
+      {clip.exportStatus === "done" && (
+        <div className="clip-export-status status-badge done">Exported</div>
+      )}
+      {clip.exportStatus === "error" && (
+        <div className="clip-export-status status-badge error">Export Failed</div>
+      )}
     </div>
   );
 }
