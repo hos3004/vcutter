@@ -276,18 +276,27 @@ Store result in app state; frontend reads via command.
 
 ## [ORPHANS & PENDING]
 
-- [ ] Git repository not initialized — user must `git init` and commit before code changes
+- [x] Git repository initialized and planning commit created
+- [x] Backup branch `backup-before-milestone-1` created
+- [x] App shell scaffolded (Milestone 1 complete)
 - [ ] FFmpeg/FFprobe binaries need to be downloaded and placed in `src-tauri/binaries/` (platform-specific)
-- [ ] No existing codebase — this is a greenfield project
 - [ ] Font file for text overlay needs to be selected (ship a default or use system font?)
+- [ ] VS Build Tools required for Rust compilation on Windows — `vcvarsall.bat x64` must be invoked before `cargo build`
+
+### Build Note
+On Windows, Rust compilation requires MSVC environment. Run builds via:
+```
+cmd /c "\"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat\" x64 && npx tauri build"
+```
+Or use `npx tauri dev` which handles this automatically.
 
 ---
 
 ## [MILESTONES]
 
-| # | Milestone | Verification |
-|---|---|---|
-| 1 | App shell opens | `npm run tauri dev` shows blank window |
+| # | Milestone | Status | Verification |
+|---|---|---|---|
+| 1 | App shell opens | DONE | `npm run tauri build` produces vcutter.exe (~12MB). React UI loads with 3 placeholder views. Dark theme CSS in place. |
 | 2 | Video import works | File picker selects video, FFprobe returns metadata |
 | 3 | Preview works | HTML5 video player shows source video, plays/pauses |
 | 4 | Clip list works | Create/rename/delete clips, set in/out points |
