@@ -246,6 +246,16 @@ On Windows, Rust compilation requires MSVC environment. Run builds from:
    npx tauri build
    ```
 
+### Windows Console Fix (2026-06-02)
+FFmpeg and FFprobe child processes are now spawned with `CREATE_NO_WINDOW` (`0x08000000`) via the `CommandExt::creation_flags` API. This prevents a terminal/console window from flashing during:
+
+- Video import (ffprobe metadata analysis)
+- Hardware acceleration detection (ffmpeg -encoders)
+- Export pipeline (segment extraction, filter application, concat, final encode)
+
+The `open_folder` command (which intentionally opens Explorer) is unaffected.
+`main.rs` already has `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]` for release builds.
+
 ### Release Verification (2026-06-02)
 | Check | Result |
 |---|---|

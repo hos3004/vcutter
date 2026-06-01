@@ -2,6 +2,26 @@ use std::io::BufRead;
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
 
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+fn ffmpeg_cmd() -> Command {
+    let mut cmd = Command::new("ffmpeg");
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd
+}
+
+fn ffprobe_cmd() -> Command {
+    let mut cmd = Command::new("ffprobe");
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd
+}
+
 use serde::{Deserialize, Serialize};
 use tauri::{ipc::Channel, AppHandle, Manager, State};
 
@@ -65,7 +85,7 @@ struct AppState {
 }
 
 fn detect_hw_accel() -> String {
-    let nvenc = Command::new("ffmpeg")
+    let nvenc = ffmpeg_cmd()
         .args(["-hide_banner", "-encoders"])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -116,7 +136,7 @@ fn parse_fps(r_frame_rate: &str) -> f64 {
 
 #[tauri::command]
 async fn probe_video(path: String) -> Result<VideoInfo, String> {
-    let output = Command::new("ffprobe")
+    let output = ffprobe_cmd()
         .args([
             "-v",
             "quiet",
@@ -214,7 +234,7 @@ async fn export_clip(
 
     // Step 1: Extract segment
     send_progress(&on_event, &clip_id, 0.0, "exporting", None, None);
-    let status = Command::new("ffmpeg")
+    let status = ffmpeg_cmd()
         .args([
             "-y",
             "-ss",
@@ -317,7 +337,7 @@ async fn export_clip(
         args.push("192k".to_string());
         args.push(filtered_path.to_str().unwrap().to_string());
 
-        let status = Command::new("ffmpeg")
+        let status = ffmpeg_cmd()
             .args(&args)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -347,7 +367,7 @@ async fn export_clip(
         std::fs::write(&concat_file, &concat_content)
             .map_err(|e| format!("Failed to write concat file: {}", e))?;
 
-        let status = Command::new("ffmpeg")
+        let status = ffmpeg_cmd()
             .args([
                 "-y",
                 "-f",
@@ -430,7 +450,7 @@ async fn export_clip(
         output_path.clone(),
     ]);
 
-    let mut child = Command::new("ffmpeg")
+    let mut child = ffmpeg_cmd()
         .args(&encode_args)
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
