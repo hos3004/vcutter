@@ -1,14 +1,15 @@
-import { formatTime, parseTime } from "../utils/time";
+import { formatTime, formatTimePrecise, parseTime } from "../utils/time";
 
 interface TimeInputProps {
   seconds: number;
   onChange: (seconds: number) => void;
   max?: number;
   label?: string;
+  precise?: boolean;
 }
 
-export default function TimeInput({ seconds, onChange, max, label }: TimeInputProps) {
-  const value = formatTime(seconds);
+export default function TimeInput({ seconds, onChange, max, label, precise = false }: TimeInputProps) {
+  const display = precise ? formatTimePrecise(seconds) : formatTime(seconds);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const parsed = parseTime(e.target.value);
@@ -27,7 +28,7 @@ export default function TimeInput({ seconds, onChange, max, label }: TimeInputPr
       <input
         type="text"
         className="time-input"
-        value={value}
+        value={display}
         onChange={handleChange}
         spellCheck={false}
       />

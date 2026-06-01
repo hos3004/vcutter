@@ -5,6 +5,7 @@ interface ClipItemProps {
   clip: Clip;
   isSelected: boolean;
   maxDuration: number;
+  precise?: boolean;
   onSelect: () => void;
   onUpdate: (updates: Partial<Clip>) => void;
   onRemove: () => void;
@@ -14,6 +15,7 @@ export default function ClipItem({
   clip,
   isSelected,
   maxDuration,
+  precise = false,
   onSelect,
   onUpdate,
   onRemove,
@@ -38,6 +40,7 @@ export default function ClipItem({
           onChange={(v) => onUpdate({ inPoint: v })}
           max={clip.outPoint - 0.001}
           label="In"
+          precise={precise}
         />
         <span className="clip-time-sep">-</span>
         <TimeInput
@@ -45,6 +48,7 @@ export default function ClipItem({
           onChange={(v) => onUpdate({ outPoint: v })}
           max={maxDuration}
           label="Out"
+          precise={precise}
         />
       </div>
     </div>

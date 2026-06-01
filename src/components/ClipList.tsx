@@ -5,6 +5,7 @@ interface ClipListProps {
   clips: Clip[];
   selectedClipId: string | null;
   maxDuration: number;
+  precise?: boolean;
   onSelectClip: (id: string) => void;
   onUpdateClip: (id: string, updates: Partial<Clip>) => void;
   onRemoveClip: (id: string) => void;
@@ -15,6 +16,7 @@ export default function ClipList({
   clips,
   selectedClipId,
   maxDuration,
+  precise = false,
   onSelectClip,
   onUpdateClip,
   onRemoveClip,
@@ -38,6 +40,7 @@ export default function ClipList({
               clip={clip}
               isSelected={clip.id === selectedClipId}
               maxDuration={maxDuration}
+              precise={precise}
               onSelect={() => onSelectClip(clip.id)}
               onUpdate={(updates) => onUpdateClip(clip.id, updates)}
               onRemove={() => onRemoveClip(clip.id)}

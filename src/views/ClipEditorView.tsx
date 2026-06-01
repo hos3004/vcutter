@@ -3,7 +3,7 @@ import { useProject } from "../store/projectStore";
 import VideoPlayer from "../components/VideoPlayer";
 import ClipList from "../components/ClipList";
 import OverlayPanel from "../components/OverlayPanel";
-import { formatTime, formatDuration } from "../utils/time";
+import { formatTime, formatTimePrecise, formatDuration } from "../utils/time";
 
 export default function ClipEditorView() {
   const {
@@ -25,6 +25,7 @@ export default function ClipEditorView() {
 
   const [videoTime, setVideoTime] = useState(0);
   const [videoDuration, setVideoDuration] = useState(0);
+  const [preciseMode, setPreciseMode] = useState(false);
 
   const selectedClip = clips.find((c) => c.id === selectedClipId);
 
@@ -105,13 +106,21 @@ export default function ClipEditorView() {
             {selectedClip && (
               <div className="in-out-controls">
                 <button className="btn btn-small btn-secondary" onClick={handleSetInPoint} title="Set in point to current position">
-                  Set In ({formatTime(selectedClip.inPoint)})
+                  Set In ({preciseMode ? formatTimePrecise(selectedClip.inPoint) : formatTime(selectedClip.inPoint)})
                 </button>
                 <button className="btn btn-small btn-secondary" onClick={handleSetOutPoint} title="Set out point to current position">
-                  Set Out ({formatTime(selectedClip.outPoint)})
+                  Set Out ({preciseMode ? formatTimePrecise(selectedClip.outPoint) : formatTime(selectedClip.outPoint)})
                 </button>
               </div>
             )}
+            <button
+              className={`btn btn-small ${preciseMode ? "btn-primary" : "btn-secondary"}`}
+              onClick={() => setPreciseMode(!preciseMode)}
+              title="Toggle precise time display (HH:MM:SS.mmm)"
+              style={{ marginLeft: "auto" }}
+            >
+              {preciseMode ? "Precise" : "Simple"}
+            </button>
           </div>
         </div>
         <div className="editor-sidebar">
@@ -119,6 +128,7 @@ export default function ClipEditorView() {
             clips={clips}
             selectedClipId={selectedClipId}
             maxDuration={sourceVideo.duration}
+            precise={preciseMode}
             onSelectClip={selectClip}
             onUpdateClip={updateClip}
             onRemoveClip={removeClip}
