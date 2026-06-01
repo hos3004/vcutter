@@ -38,29 +38,37 @@ export default function WelcomeView({ onVideoImported }: WelcomeViewProps) {
 
   return (
     <div className="view-container welcome-view">
-      <div className="empty-state">
-        <div className="empty-state-icon">
-          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+      <div className="import-panel">
+        <div className="import-panel-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <polygon points="23 7 16 12 23 17 23 7" />
+            <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
           </svg>
         </div>
-        {hasExisting ? (
-          <>
-            <div className="empty-state-text">Add another source video</div>
-            <div className="empty-state-sub">
-              Import an additional video file to create clips from
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="empty-state-text">Import a source video</div>
-            <div className="empty-state-sub">
-              Select a video file to start creating clips
-            </div>
-          </>
-        )}
+        <div className="import-panel-title">
+          {hasExisting ? "Add Another Video" : "Import a Video"}
+        </div>
+        <div className="import-panel-description">
+          {hasExisting
+            ? "Import an additional video file to create clips from a new source."
+            : "Select a video file to get started. Analyze its metadata and begin creating clips."}
+        </div>
+        <div className="import-panel-formats">
+          Supported formats: MP4, MOV, AVI, MKV, WEBM, WMV
+        </div>
         <button className="btn btn-primary btn-large" onClick={handleImport} disabled={loading}>
-          {loading ? "Analyzing..." : hasExisting ? "Add Another Video" : "Import Video"}
+          {loading ? (
+            <span>Analyzing...</span>
+          ) : (
+            <span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: "6px", verticalAlign: "middle" }}>
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              {hasExisting ? "Browse for Video" : "Browse for Video"}
+            </span>
+          )}
         </button>
         {error && <div className="error-message">{error}</div>}
       </div>

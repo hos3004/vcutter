@@ -141,7 +141,12 @@ export default function VideoPlayer({
         </div>
         <div className="video-time-display">
           <button className="video-play-btn" onClick={togglePlay} title={playing ? "Pause" : "Play"}>
-            {playing ? "\u23F8" : "\u25B6"}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              {playing
+                ? <><rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" /></>
+                : <polygon points="5,3 19,12 5,21" />
+              }
+            </svg>
           </button>
           <span className="video-time-current">{formatTime(currentTime)}</span>
           <span className="video-time-sep">/</span>
