@@ -99,6 +99,39 @@ User opens app
 
 ---
 
+## [UI_DESIGN_SYSTEM]
+
+### Overview
+Full design system documented in [DESIGN.md](./DESIGN.md). Light professional theme replacing the previous dark theme. Implemented via CSS custom properties in `src/styles/global.css`.
+
+### Color Palette
+| Token | Value | Usage |
+|---|---|---|
+| `--bg-app` | `#f4f5f7` | Main app background |
+| `--bg-card` | `#ffffff` | Card/surface backgrounds |
+| `--primary` | `#4f6ef7` | Blue-indigo primary accent |
+| `--primary-hover` | `#3b5ae0` | Primary hover state |
+| `--primary-soft` | `#eef1ff` | Primary soft background (active nav, selected) |
+| `--text-primary` | `#1a1d23` | Primary text color |
+| `--text-secondary` | `#5f6775` | Secondary/muted text |
+| `--border` | `#d0d5dd` | Default border color |
+| `--success` | `#16a34a` | Success/green status |
+| `--danger` | `#dc2626` | Danger/error (destructive actions only) |
+
+### Key Design Decisions
+- Light theme only: old `[data-theme="light"]` block removed
+- No Tailwind, shadcn, or large component libraries
+- CSS custom properties for all design tokens
+- WCAG AA contrast ratios targeted
+- Generous padding (16–24px) and spacing (8–16px)
+- Rounded corners: 6px for cards/panels, 4px for inputs/buttons
+- Subtle shadows (`0 1px 2px rgba(0,0,0,0.05)` to `0 4px 16px rgba(0,0,0,0.1)`)
+- Navigation: horizontal top bar with active state using `--primary-soft` + `--primary`
+- Three-column editor layout: SourceVideoList (left) | Preview + Controls (center) | ClipList (right)
+- Import panel: centered card with large icon, title, description, supported formats badge
+
+---
+
 ## [ARCHITECTURE]
 
 ### Directory Structure
@@ -239,6 +272,104 @@ Frontend                          Rust (export_clip / export_all)
 
 ---
 
+## [DATA_MODEL]
+
+### Project Data Structure (JSON)
+Stored via `@tauri-apps/plugin-store` as a single JSON file.
+
+```json
+{
+  "source_videos": [{
+    "video": {
+      "path": "C:/videos/input.mp4",
+      "duration": 120.5,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30.0,
+      "codec": "h264",
+      "audio_codec": "aac"
+    },
+    "clips": [{
+      "id": "clip_abc123",
+      "name": "Intro",
+      "in_point": 0.0,
+      "out_point": 15.0,
+      "publish_enabled": true,
+      "caption": "{clipName} - {date}",
+      "scheduled_at": "2026-06-02T14:00:00.000Z",
+      "export_status": "none",
+      "exported_file_path": "",
+      "telegram_queue_item_id": ""
+    }]
+  }],
+  "overlay": {
+    "logo_enabled": false,
+    "logo_path": "",
+    "text_enabled": false,
+    "text": "",
+    "font_size": 24,
+    "font_color": "white"
+  },
+  "intro_path": "",
+  "outro_path": "",
+  "output_path": "C:/exports"
+}
+```
+
+### Rust Backend Types (`src-tauri/src/lib.rs`)
+
+| Struct | Fields | Notes |
+|---|---|---|
+| `VideoInfo` | path, duration, width, height, fps, codec, audio_codec | From ffprobe |
+| `SourceVideo` | video: VideoInfo, clips: Vec\<Clip\> | Wraps a source + its clips |
+| `Clip` | id, name, in_point, out_point, publish_enabled, caption, scheduled_at, export_status, exported_file_path, telegram_queue_item_id | All new fields `#[serde(default)]` for backward compat |
+| `ProjectData` | source_videos, overlay, intro_path, outro_path, output_path | `source_videos: Vec<SourceVideo>` with `#[serde(default)]` |
+| `ExportRequest` | clip_id, source_path, start_time, end_time, output_path, overlay fields, intro_path, outro_path | Per-clip export options |
+| `ExportProgress` | clip_id, status, progress, error, output_path | Emitted via Tauri Channel |
+
+### Frontend Types (`src/types.ts`)
+
+| Interface | Fields |
+|---|---|
+| `VideoInfo` | path, duration, width, height, fps, codec, audioCodec |
+| `SourceVideo` | video: VideoInfo, clips: Clip[] |
+| `Clip` | id, name, inPoint, outPoint, publishEnabled, caption, scheduledAt, exportStatus, exportedFilePath, telegramQueueItemId |
+| `OverlaySettings` | logoEnabled, logoPath, textEnabled, text, fontSize, fontColor |
+| `ProjectData` | sourceVideos, overlay, introPath, outroPath, outputPath |
+| `BatchState` | isRunning, currentSourceIndex, currentClipIndex, totalClips, completedClips, statuses, interrupted |
+| `ExportStatus` | clipId, status, progress, error, outputPath |
+
+### Backward-Compatibility Layer
+On `load_project` in Rust: if `source_videos` is empty but legacy single-`source_video` + `clips` exist, wrap them into a single-element `source_videos` array. Frontend `loadFromProject` in `projectStore.tsx` handles the same case. Migration is one-way (always saves new format).
+
+### Telegram Data Model
+- **Settings:** `{ bot_token, chat_id, enabled, caption_template, silent, protect_content }` — stored in `app_data_dir/telegram_settings.json`
+- **Queue:** `[{ id, clip_name, file_path, file_size, caption, scheduled_time, status, error }]` — stored in `app_data_dir/telegram_queue.json`
+
+---
+
+## [EXPORT_PIPELINE]
+
+### Pipeline Steps (per clip)
+```
+1. Extract segment: ffmpeg -ss {in} -i source.mp4 -to {duration} -c copy
+2. Apply filters: logo overlay (if enabled) + drawtext (if enabled)
+3. Concat intro + clip + outro (if intro/outro provided)
+4. Final encode: HW accel (nvenc/videotoolbox) or libx264 fallback
+5. Emit progress via Tauri Channel (parse stderr time= lines)
+```
+
+### Hardware Acceleration Detection
+On startup, Rust tests `ffmpeg -hide_banner -encoders` for `nvenc` or `videotoolbox` strings. Result cached in `AppState` for the app lifetime.
+
+### Error Handling
+- Non-zero FFmpeg exit → structured error with stderr output
+- File existence checked before operations
+- Batch export continues on individual clip failure (marks as "error", proceeds to next)
+- Project save/load has try-catch with auto-recovery on corrupted JSON
+
+---
+
 ## [ORPHANS & PENDING]
 
 - [x] Milestone 1: App shell opens (React UI, Tauri backend, dark theme)
@@ -250,7 +381,29 @@ Frontend                          Rust (export_clip / export_all)
 - [x] Milestone 7: Professional UX polish (error messages, info bar, HW status, progress)
 - [x] Milestone 8: Packaging and deployment documentation (see DEPLOY.md)
 - [x] Milestone 9: Telegram Scheduled Publishing (Bot API, queue, scheduler, missed items, 50 MB limit)
-- [ ] Milestone 10: Batch Production & Telegram Scheduling Workflow (multi-video workspace, clip-level publish fields, batch scheduling tools, "Process All" button with sequential export + Telegram queue integration, interrupted batch handling, backward-compatible data model upgrade)
+- [x] Milestone 10: Batch Production & Telegram Scheduling Workflow (multi-video workspace, clip-level publish fields, batch scheduling tools, "Process All" button with sequential export + Telegram queue integration, interrupted batch handling, backward-compatible data model upgrade)
+- [x] Milestone 11: Full Light-Themed UI Redesign (see DESIGN.md for complete design system documentation; clean light theme replacing old dark theme)
+
+### Design System
+A complete design system is documented in [DESIGN.md](./DESIGN.md). Key tokens: `--bg-app: #f4f5f7`, `--primary: #4f6ef7` (blue-indigo), `--danger: #dc2626` (coral/rose for destructive only). The old dark theme (`--bg-primary: #1a1a2e`, `--accent: #e94560`) has been fully replaced. See `src/styles/global.css` for all CSS custom properties.
+
+---
+
+## [MILESTONES]
+
+| # | Milestone | Status |
+|---|---|---|
+| 1 | App shell opens (React UI, Tauri backend, light theme) | ✅ Complete |
+| 2 | Video import with FFprobe analysis | ✅ Complete |
+| 3 | Video preview + clip creation (4+ clips, HTML5 player, markers) | ✅ Complete |
+| 4 | Logo PNG, text overlay, intro video, outro video settings | ✅ Complete |
+| 5 | FFmpeg export pipeline with batch, progress, HW accel, libx264 fallback | ✅ Complete |
+| 6 | Project save/load with auto-save | ✅ Complete |
+| 7 | Professional UX polish (error messages, info bar, HW status, progress) | ✅ Complete |
+| 8 | Packaging and deployment documentation (see DEPLOY.md) | ✅ Complete |
+| 9 | Telegram Scheduled Publishing (Bot API, queue, scheduler, missed items, 50 MB limit) | ✅ Complete |
+| 10 | Batch Production & Telegram Scheduling Workflow (multi-video, clip publish fields, Process All, batch scheduling) | ✅ Complete |
+| 11 | Full Light-Themed UI Redesign (clean light theme, DESIGN.md, design token system) | ✅ Complete |
 
 ### Build Note
 On Windows, Rust compilation requires MSVC environment. Run builds from:
@@ -280,25 +433,7 @@ The `open_folder` command (which intentionally opens Explorer) is unaffected.
 | `npx vite build` | ✅ Pass (230 KB JS, 13 KB CSS) |
 | `cargo check` | ✅ Pass (release profile) |
 | `npx tauri build` | ✅ Pass (MSI + NSIS produced) |
-| Manual smoke test | ⏳ Pending (see test checklist below) |
-
-**Manual Smoke Test Checklist** (to be run by user after install):
-1. Open VCutter
-2. Import a real video
-3. Create at least 4 clips
-4. Export clips
-5. Add exported clips to Telegram Queue
-6. Test invalid bot token → error message shown
-7. Test valid bot token → "Test Connection" succeeds
-8. Test invalid chat ID → error message shown
-9. Test valid chat/group/channel → success
-10. Publish one clip immediately
-11. Schedule one clip a few minutes ahead
-12. Close app before one scheduled item
-13. Reopen app → confirm missed item banner appears
-14. Confirm token is masked in UI (shows `1234...5678`)
-15. Confirm full token is not logged
-16. Confirm previous export pipeline still works (export without Telegram)
+| Manual smoke test | ⏳ Pending (see SMOKE_TEST.md) |
 
 ### Limitations
 - FFmpeg/FFprobe must be installed and available in PATH (not bundled as sidecar yet)
@@ -306,10 +441,14 @@ The `open_folder` command (which intentionally opens Explorer) is unaffected.
 - No multi-track timeline
 - No transitions/effects library
 - No preview timeline waveform visualization
-- Telegram Bot API 50 MB file size limit; larger videos are blocked with a warning
+- No undo/redo for clip edits
+- Telegram Bot API 50 MB file size limit; larger videos are blocked with a warning (`blocked_too_large` status)
 - Video is loaded entirely into memory for multipart upload (no streaming from disk)
 - Scheduler runs only while app is open; missed items are detected on next launch
 - Batch "Process All" does not auto-resume interrupted batches; user must review and re-run manually
+- Sequential rendering (one clip at a time) to avoid CPU/GPU overload — no parallel FFmpeg processes
+- Export clip progress is estimated (based on FFmpeg stderr time= lines) and may not be linear
+- Old single-video projects are migrated on load but saved in new multi-video format (one-way migration)
 
 ---
 
@@ -490,7 +629,7 @@ Persisted in project store (in-memory only, not saved to JSON). On next launch, 
 
 ---
 
-## [BUILD_NOTE]
+## [BUILD & RELEASE NOTES]
 
 ### Windows MSVC Environment
 Build requires the MSVC compiler toolchain. Use one of:
@@ -506,8 +645,8 @@ Build requires the MSVC compiler toolchain. Use one of:
 ### Build Output
 ```
 src-tauri\target\release\vcutter.exe                                    ~15 MB
-src-tauri\target\release\bundle\msi\VCutter_0.1.0_x64_en-US.msi        ~5 MB
-src-tauri\target\release\bundle\nsis\VCutter_0.1.0_x64-setup.exe       ~3 MB
+src-tauri\target\release\bundle\msi\VCutter_1.0.0_x64_en-US.msi        ~5 MB
+src-tauri\target\release\bundle\nsis\VCutter_1.0.0_x64-setup.exe       ~4 MB
 ```
 
 ### Verified Toolchain
