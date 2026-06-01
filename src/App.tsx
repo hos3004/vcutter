@@ -1,15 +1,17 @@
 import { useState } from "react";
 import type { View } from "./types";
+import { ProjectProvider, useProject } from "./store/projectStore";
 import WelcomeView from "./views/WelcomeView";
 import ClipEditorView from "./views/ClipEditorView";
 import ExportView from "./views/ExportView";
 
-export default function App() {
+function AppContent() {
   const [currentView, setCurrentView] = useState<View>("welcome");
-  const [hasVideo, setHasVideo] = useState(false);
+  const { sourceVideo } = useProject();
+
+  const hasVideo = sourceVideo !== null;
 
   const handleVideoImported = () => {
-    setHasVideo(true);
     setCurrentView("editor");
   };
 
@@ -56,5 +58,13 @@ export default function App() {
         )}
       </main>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ProjectProvider>
+      <AppContent />
+    </ProjectProvider>
   );
 }

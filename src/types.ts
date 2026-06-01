@@ -42,4 +42,5 @@ export interface ExportStatus {
   status: "queued" | "exporting" | "done" | "error";
   progress: number;
   error?: string;
+  outputPath?: string;
 }

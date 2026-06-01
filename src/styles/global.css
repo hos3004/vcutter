@@ -112,14 +112,16 @@ body {
 
 .app-main {
   flex: 1;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .view-container {
   height: 100%;
   padding: 1.5rem;
+  overflow: auto;
 }
 
+/* Buttons */
 .btn {
   padding: 0.5rem 1rem;
   border: none;
@@ -128,6 +130,16 @@ body {
   font-weight: 500;
   cursor: pointer;
   transition: all 0.15s ease;
+}
+
+.btn-small {
+  padding: 0.3125rem 0.625rem;
+  font-size: 0.75rem;
+}
+
+.btn-large {
+  padding: 0.75rem 1.5rem;
+  font-size: 1rem;
 }
 
 .btn-primary {
@@ -154,6 +166,7 @@ body {
   cursor: not-allowed;
 }
 
+/* Card */
 .card {
   background-color: var(--bg-secondary);
   border: 1px solid var(--border);
@@ -174,6 +187,7 @@ body {
   line-height: 1.5;
 }
 
+/* Empty state */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -187,10 +201,13 @@ body {
 .empty-state-icon {
   font-size: 3rem;
   opacity: 0.5;
+  color: var(--text-secondary);
 }
 
 .empty-state-text {
   font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-primary);
 }
 
 .empty-state-sub {
@@ -198,6 +215,7 @@ body {
   opacity: 0.7;
 }
 
+/* Progress bar */
 .progress-bar-container {
   width: 100%;
   height: 6px;
@@ -213,6 +231,7 @@ body {
   transition: width 0.3s ease;
 }
 
+/* Status badge */
 .status-badge {
   display: inline-flex;
   align-items: center;
@@ -240,4 +259,556 @@ body {
 .status-badge.error {
   background-color: var(--error);
   color: #ffffff;
+}
+
+/* Error message */
+.error-message {
+  background-color: rgba(244, 67, 54, 0.1);
+  border: 1px solid var(--error);
+  border-radius: 6px;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--error);
+  margin-top: 0.5rem;
+}
+
+/* Time input */
+.time-input-container {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.time-input-label {
+  font-size: 0.6875rem;
+  color: var(--text-secondary);
+  margin-right: 0.125rem;
+}
+
+.time-input {
+  width: 7.5rem;
+  padding: 0.25rem 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  font-family: "Consolas", "Courier New", monospace;
+}
+
+.time-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* Video player */
+.video-player {
+  background-color: #000000;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.video-wrapper {
+  position: relative;
+  background-color: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  max-height: 480px;
+}
+
+.video-wrapper video {
+  width: 100%;
+  height: 100%;
+  max-height: 480px;
+  display: block;
+  object-fit: contain;
+  cursor: pointer;
+}
+
+.video-placeholder {
+  position: absolute;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.video-controls {
+  padding: 0.5rem 0.75rem;
+  background-color: var(--bg-secondary);
+}
+
+.video-progress-container {
+  position: relative;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  margin-bottom: 0.25rem;
+}
+
+.video-progress-bg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background-color: var(--bg-surface);
+  border-radius: 3px;
+  overflow: visible;
+}
+
+.video-buffered {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background-color: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+.video-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background-color: var(--accent);
+  border-radius: 3px;
+}
+
+.video-marker {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+}
+
+.video-marker.in-point {
+  background-color: var(--success);
+}
+
+.video-marker.out-point {
+  background-color: var(--error);
+}
+
+.video-slider {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 24px;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.video-time-display {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+  font-family: "Consolas", "Courier New", monospace;
+  color: var(--text-secondary);
+}
+
+.video-play-btn {
+  background: none;
+  border: none;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.video-time-current {
+  color: var(--text-primary);
+}
+
+.video-time-sep {
+  opacity: 0.5;
+}
+
+/* Editor view */
+.editor-view {
+  padding: 0.75rem;
+}
+
+.editor-layout {
+  display: flex;
+  gap: 0.75rem;
+  height: 100%;
+}
+
+.editor-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.editor-preview {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.editor-info-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.75rem;
+}
+
+.editor-info-item {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.info-label {
+  color: var(--text-secondary);
+}
+
+.info-value {
+  color: var(--text-primary);
+  font-family: "Consolas", "Courier New", monospace;
+}
+
+.editor-preview-controls {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.in-out-controls {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.editor-sidebar {
+  width: 280px;
+  min-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow-y: auto;
+}
+
+/* Clip list */
+.clip-list {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+.clip-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.clip-list-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.clip-list-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.clip-list-empty {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  padding: 0.5rem 0;
+}
+
+/* Clip item */
+.clip-item {
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.clip-item:hover {
+  border-color: var(--accent);
+}
+
+.clip-item.selected {
+  border-color: var(--accent);
+  background-color: rgba(233, 69, 96, 0.08);
+}
+
+.clip-item-header {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-bottom: 0.375rem;
+}
+
+.clip-name-input {
+  flex: 1;
+  padding: 0.1875rem 0.3125rem;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.clip-name-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background-color: var(--bg-primary);
+}
+
+.clip-remove-btn {
+  background: none;
+  border: none;
+  color: var(--error);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 0 0.25rem;
+  line-height: 1;
+  opacity: 0.6;
+}
+
+.clip-remove-btn:hover {
+  opacity: 1;
+}
+
+.clip-item-times {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.clip-time-sep {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+/* Overlay panel */
+.overlay-panel {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+.overlay-section {
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.overlay-section:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.overlay-section-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 0.5rem;
+}
+
+.overlay-fields {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Checkbox */
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.checkbox-label input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+
+/* Text input */
+.text-input {
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.75rem;
+}
+
+.text-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* Field group */
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.field-label {
+  font-size: 0.6875rem;
+  color: var(--text-secondary);
+}
+
+/* File picker */
+.file-picker {
+  margin-bottom: 0.25rem;
+}
+
+.file-picker-row {
+  display: flex;
+  gap: 0.375rem;
+  margin-top: 0.25rem;
+}
+
+.file-picker-input {
+  flex: 1;
+  cursor: default;
+}
+
+/* Export view */
+.export-view {
+  padding: 0.75rem;
+}
+
+.export-layout {
+  display: flex;
+  gap: 0.75rem;
+  height: 100%;
+}
+
+.export-settings {
+  flex: 1;
+  max-width: 400px;
+}
+
+.export-progress-area {
+  flex: 1;
+  min-width: 0;
+}
+
+.export-clip-selection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.clip-check {
+  padding-left: 1.25rem;
+}
+
+.export-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Export progress */
+.export-progress-panel {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+.export-progress-summary {
+  font-size: 0.8125rem;
+  color: var(--text-primary);
+  margin-bottom: 0.5rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.export-errors {
+  color: var(--error);
+}
+
+.export-progress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.export-item {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.export-item.status-done {
+  border-color: var(--success);
+}
+
+.export-item.status-error {
+  border-color: var(--error);
+}
+
+.export-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.375rem;
+}
+
+.export-item-name {
+  font-size: 0.75rem;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.export-error-msg {
+  font-size: 0.6875rem;
+  color: var(--error);
+  margin-top: 0.25rem;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-secondary);
+}
+
+/* Welcome view */
+.welcome-view svg {
+  color: var(--accent);
 }
