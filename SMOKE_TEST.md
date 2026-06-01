@@ -4,7 +4,7 @@ Run these tests manually after installing the release build.
 
 ## Install & Launch
 
-- [ ] Install using **NSIS** (`VCutter_1.0.0_x64-setup.exe`) or **MSI** (`VCutter_1.0.0_x64_en-US.msi`)
+- [ ] Install using **NSIS** (`VCutter_0.1.0_x64-setup.exe`) or **MSI** (`VCutter_0.1.0_x64_en-US.msi`)
 - [ ] Open app from installed shortcut (Start Menu or desktop)
 - [ ] App opens to **Import** view with centered upload panel
 - [ ] No terminal/console window flashes during launch
@@ -69,6 +69,10 @@ Run these tests manually after installing the release build.
 
 - [ ] Switch to **Telegram** tab
 - [ ] Queue contains items for clips that had publish enabled
+- [ ] Queue item captions match the clip captions or resolved template
+- [ ] Queue item scheduled times match the clip scheduled times
+- [ ] Queue item file sizes are actual non-zero file sizes
+- [ ] Re-run **Process All** â€” existing queued/published items are not duplicated
 - [ ] Items with future schedule show status "Pending"
 - [ ] Items with no schedule show status "Pending" (ready for Publish Now)
 
@@ -83,6 +87,10 @@ Run these tests manually after installing the release build.
 
 ## Telegram — Queue Operations
 
+- [ ] Turn **Enable scheduled publishing** off
+- [ ] Due scheduled items remain pending and are not uploaded automatically
+- [ ] Turn **Enable scheduled publishing** on again
+- [ ] Scheduler resumes for due pending items
 - [ ] Click **Publish Now** on a pending item
 - [ ] Confirmation dialog appears
 - [ ] Confirm — item status changes to "uploading" then "Published"
@@ -119,6 +127,7 @@ Run these tests manually after installing the release build.
 - [ ] Click **Hide** — token is masked again
 - [ ] Below the field, masked token displays as `1234...5678`
 - [ ] Rust backend does not log the full token
+- [ ] Tester understands the token is stored locally in plaintext JSON
 
 ## Export View
 
@@ -139,7 +148,7 @@ Run these tests manually after installing the release build.
 - [ ] Reopen app
 - [ ] Project auto-loads with all edits preserved
 - [ ] Source videos, clips, overlay settings intact
-- [ ] Batch status shows interrupted state (if mid-batch)
+- [ ] Interrupted batches do not auto-resume; tester manually reviews and re-runs if needed
 
 ## Single-Video Migration (if old project available)
 
@@ -171,4 +180,3 @@ If FAIL, list failing items and describe the issue below:
 ---
 
 ## Notes
-

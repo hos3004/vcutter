@@ -109,6 +109,8 @@ export default function ClipEditorView() {
     const allRequests: Array<{
       clip: Clip;
       sourcePath: string;
+      sourceName: string;
+      duration: number;
       outputDir: string;
     }> = [];
 
@@ -118,6 +120,8 @@ export default function ClipEditorView() {
         allRequests.push({
           clip,
           sourcePath: sv.video.path,
+          sourceName: sv.video.path.split(/[\\/]/).pop() || sv.video.path,
+          duration: clip.outPoint - clip.inPoint,
           outputDir,
         });
       }
@@ -145,7 +149,7 @@ export default function ClipEditorView() {
     });
 
     const channel = new Channel<RustExportProgress>();
-    channel.onmessage = (progress: RustExportProgress) => {
+    channel.onmessage = async (progress: RustExportProgress) => {
       const status: ExportStatus = {
         clipId: progress.clip_id,
         status: progress.status as ExportStatus["status"],
@@ -160,8 +164,9 @@ export default function ClipEditorView() {
       }));
 
       if (progress.status === "done" || progress.status === "error") {
-        const clip = allRequests.find((r) => r.clip.id === progress.clip_id)?.clip;
-        if (clip) {
+        const request = allRequests.find((r) => r.clip.id === progress.clip_id);
+        const clip = request?.clip;
+        if (clip && request) {
           updateClip(clip.id, {
             exportStatus: progress.status === "done" ? "done" : "error",
             exportedFilePath: progress.output_path || "",
@@ -169,13 +174,20 @@ export default function ClipEditorView() {
 
           // If done and publish enabled, add to Telegram queue
           if (progress.status === "done" && progress.output_path && clip.publishEnabled) {
-            addToQueue([{
+            const addedItems = await addToQueue([{
+              clipId: clip.id,
               clipName: clip.name,
+              sourceName: request.sourceName,
+              sourcePath: request.sourcePath,
               filePath: progress.output_path,
-              fileSize: 0,
+              caption: clip.caption,
+              scheduledTime: clip.scheduledAt || undefined,
+              duration: request.duration,
             }]);
             // Store the Telegram queue item reference
-            updateClip(clip.id, { telegramQueueItemId: clip.id });
+            if (addedItems[0]) {
+              updateClip(clip.id, { telegramQueueItemId: addedItems[0].id });
+            }
           }
         }
         setBatchState((prev) => ({

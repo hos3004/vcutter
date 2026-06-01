@@ -58,9 +58,13 @@ export interface TelegramSettings {
 
 export interface TelegramQueueItem {
   id: string;
+  clipId?: string;
   clipName: string;
+  sourceName?: string;
+  sourcePath?: string;
   filePath: string;
   fileSize: number;
+  duration?: number;
   scheduledTime: string;
   caption: string;
   status: "pending" | "waiting" | "uploading" | "published" | "failed" | "missed" | "blocked_too_large" | "skipped";

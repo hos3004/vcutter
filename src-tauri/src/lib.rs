@@ -1,4 +1,5 @@
 use std::io::BufRead;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
 
@@ -156,6 +157,59 @@ fn parse_fps(r_frame_rate: &str) -> f64 {
     r_frame_rate.parse::<f64>().unwrap_or(0.0)
 }
 
+fn summarize_stderr(stderr: &[u8]) -> String {
+    let text = String::from_utf8_lossy(stderr);
+    let trimmed = text.trim();
+    if trimmed.len() > 4000 {
+        trimmed
+            .chars()
+            .rev()
+            .take(4000)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn run_ffmpeg_step(args: &[String], step_name: &str) -> Result<(), String> {
+    let output = ffmpeg_cmd()
+        .args(args)
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|e| format!("Failed to run FFmpeg for {}: {}", step_name, e))?;
+
+    if !output.status.success() {
+        let stderr = summarize_stderr(&output.stderr);
+        return Err(format!("{} failed. FFmpeg said: {}", step_name, stderr));
+    }
+
+    Ok(())
+}
+
+fn cleanup_export_temp_files(paths: &[&Path]) {
+    for path in paths {
+        if path.exists() {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+fn escape_drawtext_value(value: &str) -> String {
+    value
+        .replace('\\', "\\\\")
+        .replace(':', "\\:")
+        .replace('\'', "\\'")
+        .replace('%', "\\%")
+        .replace('[', "\\[")
+        .replace(']', "\\]")
+        .replace('\n', "\\n")
+        .replace('\r', "")
+}
+
 #[tauri::command]
 async fn probe_video(path: String) -> Result<VideoInfo, String> {
     let output = ffprobe_cmd()
@@ -169,7 +223,12 @@ async fn probe_video(path: String) -> Result<VideoInfo, String> {
             &path,
         ])
         .output()
-        .map_err(|e| format!("Failed to run ffprobe: {}. Is ffprobe installed and in PATH?", e))?;
+        .map_err(|e| {
+            format!(
+                "Failed to run ffprobe: {}. Is ffprobe installed and in PATH?",
+                e
+            )
+        })?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -177,12 +236,16 @@ async fn probe_video(path: String) -> Result<VideoInfo, String> {
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let parsed: FfprobeOutput =
-        serde_json::from_str(&stdout).map_err(|e| format!("Failed to parse ffprobe output: {}", e))?;
+    let parsed: FfprobeOutput = serde_json::from_str(&stdout)
+        .map_err(|e| format!("Failed to parse ffprobe output: {}", e))?;
 
     let streams = parsed.streams.unwrap_or_default();
-    let video_stream = streams.iter().find(|s| s.codec_type.as_deref() == Some("video"));
-    let audio_stream = streams.iter().find(|s| s.codec_type.as_deref() == Some("audio"));
+    let video_stream = streams
+        .iter()
+        .find(|s| s.codec_type.as_deref() == Some("video"));
+    let audio_stream = streams
+        .iter()
+        .find(|s| s.codec_type.as_deref() == Some("audio"));
 
     let video = video_stream.ok_or_else(|| "No video stream found".to_string())?;
 
@@ -193,11 +256,7 @@ async fn probe_video(path: String) -> Result<VideoInfo, String> {
         .and_then(|d| d.parse::<f64>().ok())
         .unwrap_or(0.0);
 
-    let fps = video
-        .r_frame_rate
-        .as_deref()
-        .map(parse_fps)
-        .unwrap_or(0.0);
+    let fps = video.r_frame_rate.as_deref().map(parse_fps).unwrap_or(0.0);
 
     Ok(VideoInfo {
         path,
@@ -205,7 +264,10 @@ async fn probe_video(path: String) -> Result<VideoInfo, String> {
         width: video.width.unwrap_or(0),
         height: video.height.unwrap_or(0),
         fps,
-        codec: video.codec_name.clone().unwrap_or_else(|| "unknown".to_string()),
+        codec: video
+            .codec_name
+            .clone()
+            .unwrap_or_else(|| "unknown".to_string()),
         audio_codec: audio_stream
             .and_then(|s| s.codec_name.clone())
             .unwrap_or_else(|| "none".to_string()),
@@ -256,28 +318,23 @@ async fn export_clip(
 
     // Step 1: Extract segment
     send_progress(&on_event, &clip_id, 0.0, "exporting", None, None);
-    let status = ffmpeg_cmd()
-        .args([
-            "-y",
-            "-ss",
-            &format_start_time(start_time),
-            "-i",
-            &source_path,
-            "-to",
-            &format_duration(duration),
-            "-c",
-            "copy",
-            "-avoid_negative_ts",
-            "make_zero",
-            segment_path.to_str().unwrap(),
-        ])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(|e| format!("Failed to run FFmpeg for segment extraction: {}", e))?;
-
-    if !status.success() {
-        return Err("Segment extraction failed".to_string());
+    let segment_args = vec![
+        "-y".to_string(),
+        "-ss".to_string(),
+        format_start_time(start_time),
+        "-i".to_string(),
+        source_path.clone(),
+        "-to".to_string(),
+        format_duration(duration),
+        "-c".to_string(),
+        "copy".to_string(),
+        "-avoid_negative_ts".to_string(),
+        "make_zero".to_string(),
+        segment_path.to_string_lossy().to_string(),
+    ];
+    if let Err(e) = run_ffmpeg_step(&segment_args, "segment extraction") {
+        cleanup_export_temp_files(&[&segment_path, &filtered_path, &concat_path]);
+        return Err(e);
     }
     send_progress(&on_event, &clip_id, 20.0, "exporting", None, None);
 
@@ -299,52 +356,45 @@ async fn export_clip(
             args.push(logo_path.clone());
         }
 
-        let mut filter_parts: Vec<String> = Vec::new();
-        if has_logo {
-            filter_parts.push(format!(
-                "[0:v][1:v]overlay={}:{}",
-                logo_x_default(&logo_path),
-                logo_y_default(&logo_path)
-            ));
-        }
-        if has_text {
-            let escaped_text = text.replace('\'', "'\\\\\\''");
-            let text_filter = format!(
+        let text_filter = if has_text {
+            Some(format!(
                 "drawtext=text='{}':fontsize={}:fontcolor={}:x=10:y=10",
-                escaped_text, font_size, font_color
-            );
-            if has_logo {
-                // Chain after overlay
-                filter_parts.push(text_filter);
-            } else {
-                filter_parts.push(format!("[0:v]{}", text_filter));
-            }
-        }
-
-        let filter_complex = if has_logo && has_text {
-            // overlay produces output on [0], then drawtext on that
-            format!("{}[v0];[v0]{}", filter_parts[0], filter_parts[1])
-        } else if has_logo {
-            filter_parts[0].clone()
+                escape_drawtext_value(&text),
+                font_size,
+                escape_drawtext_value(&font_color)
+            ))
         } else {
-            filter_parts[0].clone()
+            None
         };
 
-        if !filter_complex.is_empty() {
-            if has_logo && has_text {
-                args.push("-filter_complex".to_string());
-                args.push(filter_complex);
-                args.push("-map".to_string());
-                args.push("[v1]".to_string());
-            } else if has_logo {
-                args.push("-filter_complex".to_string());
-                args.push(filter_complex);
-                args.push("-map".to_string());
-                args.push("[0]".to_string());
-            } else {
-                args.push("-vf".to_string());
-                args.push(filter_complex);
-            }
+        if has_logo && has_text {
+            let filter_complex = format!(
+                "[0:v][1:v]overlay={}:{}[v0];[v0]{}[v]",
+                logo_x_default(&logo_path),
+                logo_y_default(&logo_path),
+                text_filter.as_ref().unwrap()
+            );
+            args.push("-filter_complex".to_string());
+            args.push(filter_complex);
+            args.push("-map".to_string());
+            args.push("[v]".to_string());
+            args.push("-map".to_string());
+            args.push("0:a?".to_string());
+        } else if has_logo {
+            let filter_complex = format!(
+                "[0:v][1:v]overlay={}:{}[v]",
+                logo_x_default(&logo_path),
+                logo_y_default(&logo_path)
+            );
+            args.push("-filter_complex".to_string());
+            args.push(filter_complex);
+            args.push("-map".to_string());
+            args.push("[v]".to_string());
+            args.push("-map".to_string());
+            args.push("0:a?".to_string());
+        } else if let Some(filter) = text_filter {
+            args.push("-vf".to_string());
+            args.push(filter);
         }
 
         args.push("-c:v".to_string());
@@ -353,21 +403,17 @@ async fn export_clip(
         args.push("medium".to_string());
         args.push("-crf".to_string());
         args.push("23".to_string());
+        args.push("-pix_fmt".to_string());
+        args.push("yuv420p".to_string());
         args.push("-c:a".to_string());
         args.push("aac".to_string());
         args.push("-b:a".to_string());
         args.push("192k".to_string());
         args.push(filtered_path.to_str().unwrap().to_string());
 
-        let status = ffmpeg_cmd()
-            .args(&args)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map_err(|e| format!("Failed to run FFmpeg for filtering: {}", e))?;
-
-        if !status.success() {
-            return Err("Filtering step failed".to_string());
+        if let Err(e) = run_ffmpeg_step(&args, "filtering") {
+            cleanup_export_temp_files(&[&segment_path, &filtered_path, &concat_path]);
+            return Err(e);
         }
         send_progress(&on_event, &clip_id, 45.0, "exporting", None, None);
         filtered_path.to_str().unwrap().to_string()
@@ -382,34 +428,33 @@ async fn export_clip(
         if has_intro {
             concat_content.push_str(&format!("file '{}'\n", intro_path.replace('\'', "'\\''")));
         }
-        concat_content.push_str(&format!("file '{}'\n", current_input.replace('\'', "'\\''")));
+        concat_content.push_str(&format!(
+            "file '{}'\n",
+            current_input.replace('\'', "'\\''")
+        ));
         if has_outro {
             concat_content.push_str(&format!("file '{}'\n", outro_path.replace('\'', "'\\''")));
         }
         std::fs::write(&concat_file, &concat_content)
             .map_err(|e| format!("Failed to write concat file: {}", e))?;
 
-        let status = ffmpeg_cmd()
-            .args([
-                "-y",
-                "-f",
-                "concat",
-                "-safe",
-                "0",
-                "-i",
-                concat_file.to_str().unwrap(),
-                "-c",
-                "copy",
-                concat_path.to_str().unwrap(),
-            ])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map_err(|e| format!("Failed to run FFmpeg for concat: {}", e))?;
-
-        if !status.success() {
-            return Err("Concat step failed".to_string());
+        let concat_args = vec![
+            "-y".to_string(),
+            "-f".to_string(),
+            "concat".to_string(),
+            "-safe".to_string(),
+            "0".to_string(),
+            "-i".to_string(),
+            concat_file.to_string_lossy().to_string(),
+            "-c".to_string(),
+            "copy".to_string(),
+            concat_path.to_string_lossy().to_string(),
+        ];
+        if let Err(e) = run_ffmpeg_step(&concat_args, "intro/outro concat") {
+            cleanup_export_temp_files(&[&segment_path, &filtered_path, &concat_path, &concat_file]);
+            return Err(e);
         }
+        let _ = std::fs::remove_file(&concat_file);
         send_progress(&on_event, &clip_id, 65.0, "exporting", None, None);
         concat_path.to_str().unwrap().to_string()
     } else {
@@ -425,11 +470,7 @@ async fn export_clip(
         _ => "libx264",
     };
 
-    let mut encode_args = vec![
-        "-y".to_string(),
-        "-i".to_string(),
-        final_input.clone(),
-    ];
+    let mut encode_args = vec!["-y".to_string(), "-i".to_string(), final_input.clone()];
 
     match encoder {
         "h264_nvenc" => {
@@ -465,10 +506,14 @@ async fn export_clip(
     }
 
     encode_args.extend_from_slice(&[
+        "-pix_fmt".to_string(),
+        "yuv420p".to_string(),
         "-c:a".to_string(),
         "aac".to_string(),
         "-b:a".to_string(),
         "192k".to_string(),
+        "-movflags".to_string(),
+        "+faststart".to_string(),
         output_path.clone(),
     ]);
 
@@ -482,56 +527,44 @@ async fn export_clip(
     let stderr = child.stderr.take().unwrap();
     let reader = std::io::BufReader::new(stderr);
     let duration_secs = end_time - start_time;
+    let mut final_stderr = String::new();
 
     for line in reader.lines() {
         if let Ok(line) = line {
+            final_stderr.push_str(&line);
+            final_stderr.push('\n');
             if let Some(time_str) = line.find("time=") {
                 let time_part = &line[time_str + 5..];
                 if let Some(space) = time_part.find(' ') {
                     let time_str = &time_part[..space];
                     if let Some(secs) = parse_ffmpeg_time(time_str) {
                         let progress = 70.0 + (secs / duration_secs * 30.0).min(30.0);
-                        send_progress(
-                            &on_event,
-                            &clip_id,
-                            progress,
-                            "exporting",
-                            None,
-                            None,
-                        );
+                        send_progress(&on_event, &clip_id, progress, "exporting", None, None);
                     }
                 }
             }
         }
     }
 
-    let status = child.wait().map_err(|e| format!("FFmpeg wait failed: {}", e))?;
+    let status = child
+        .wait()
+        .map_err(|e| format!("FFmpeg wait failed: {}", e))?;
 
     if !status.success() {
-        send_progress(
-            &on_event,
-            &clip_id,
-            0.0,
-            "error",
-            Some("Final encode failed".to_string()),
-            None,
-        );
-        return Err("Final encode failed".to_string());
+        cleanup_export_temp_files(&[&segment_path, &filtered_path, &concat_path]);
+        let error = if final_stderr.trim().is_empty() {
+            "Final encode failed".to_string()
+        } else {
+            format!("Final encode failed. FFmpeg said: {}", final_stderr.trim())
+        };
+        send_progress(&on_event, &clip_id, 0.0, "error", Some(error.clone()), None);
+        return Err(error);
     }
 
     // Cleanup temp files
-    let _ = std::fs::remove_file(&segment_path);
-    let _ = std::fs::remove_file(&filtered_path);
-    let _ = std::fs::remove_file(&concat_path);
+    cleanup_export_temp_files(&[&segment_path, &filtered_path, &concat_path]);
 
-    send_progress(
-        &on_event,
-        &clip_id,
-        100.0,
-        "done",
-        None,
-        Some(output_path),
-    );
+    send_progress(&on_event, &clip_id, 100.0, "done", None, Some(output_path));
 
     Ok(())
 }
@@ -633,14 +666,7 @@ async fn export_all(
         .await;
 
         if let Err(e) = result {
-            send_progress(
-                &on_event,
-                &clip.clip_id,
-                0.0,
-                "error",
-                Some(e),
-                None,
-            );
+            send_progress(&on_event, &clip.clip_id, 0.0, "error", Some(e), None);
         }
     }
     Ok(())
@@ -655,7 +681,8 @@ async fn save_project(path: String, data: ProjectData) -> Result<(), String> {
 
 #[tauri::command]
 async fn load_project(path: String) -> Result<ProjectData, String> {
-    let json = std::fs::read_to_string(&path).map_err(|e| format!("Failed to load project: {}", e))?;
+    let json =
+        std::fs::read_to_string(&path).map_err(|e| format!("Failed to load project: {}", e))?;
     let mut data: ProjectData =
         serde_json::from_str(&json).map_err(|e| format!("Failed to parse project: {}", e))?;
     // Backward compatibility: migrate old single-video format to multi-video
@@ -720,14 +747,48 @@ pub struct TelegramSettings {
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct TelegramQueueItem {
     pub id: String,
+    #[serde(default)]
+    pub clip_id: String,
     pub clip_name: String,
+    #[serde(default)]
+    pub source_name: String,
+    #[serde(default)]
+    pub source_path: String,
     pub file_path: String,
     pub file_size: u64,
+    #[serde(default)]
+    pub duration: f64,
     pub scheduled_time: String,
     pub caption: String,
     pub status: String,
     pub error: Option<String>,
     pub created_at: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct TelegramStoragePaths {
+    pub settings_path: String,
+    pub queue_path: String,
+}
+
+#[tauri::command]
+async fn get_telegram_storage_paths(app: AppHandle) -> Result<TelegramStoragePaths, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to get app data dir: {}", e))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Failed to create app data dir: {}", e))?;
+
+    Ok(TelegramStoragePaths {
+        settings_path: dir
+            .join("telegram_settings.json")
+            .to_string_lossy()
+            .to_string(),
+        queue_path: dir
+            .join("telegram_queue.json")
+            .to_string_lossy()
+            .to_string(),
+    })
 }
 
 #[tauri::command]
@@ -756,10 +817,15 @@ async fn validate_telegram_bot(token: String, chat_id: String) -> Result<String,
         return Err(format!("Telegram API error: {}", desc));
     }
 
-    let bot_name = body["result"]["first_name"].as_str().unwrap_or("Unknown bot");
+    let bot_name = body["result"]["first_name"]
+        .as_str()
+        .unwrap_or("Unknown bot");
 
     // Validate chat access
-    let chat_url = format!("https://api.telegram.org/bot{}/getChat?chat_id={}", token, chat_id);
+    let chat_url = format!(
+        "https://api.telegram.org/bot{}/getChat?chat_id={}",
+        token, chat_id
+    );
     let chat_resp = client
         .get(&chat_url)
         .send()
@@ -882,8 +948,7 @@ async fn send_telegram_video(
 
 #[tauri::command]
 async fn get_telegram_file_size(path: String) -> Result<u64, String> {
-    let metadata = std::fs::metadata(&path)
-        .map_err(|e| format!("Cannot read file: {}", e))?;
+    let metadata = std::fs::metadata(&path).map_err(|e| format!("Cannot read file: {}", e))?;
     Ok(metadata.len())
 }
 
@@ -947,6 +1012,7 @@ pub fn run() {
             validate_telegram_bot,
             send_telegram_video,
             get_telegram_file_size,
+            get_telegram_storage_paths,
             save_telegram_settings,
             load_telegram_settings,
             save_telegram_queue,

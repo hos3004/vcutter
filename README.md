@@ -2,6 +2,9 @@
 
 Video clipping tool with batch export and Telegram scheduled publishing.
 
+Current build version: **0.1.0**. Treat this as a release-candidate build only
+after the manual smoke test in `SMOKE_TEST.md` passes.
+
 ## Prerequisites
 
 - **FFmpeg + FFprobe** — must be installed and available in PATH
@@ -49,7 +52,7 @@ Go to the **Telegram** tab.
 2. Get your chat/group/channel ID
 3. Enter bot token and chat ID in settings
 4. Click **Test Connection** to validate
-5. (Optional) Set a caption template with `{clipName}`, `{date}`, `{time}` placeholders
+5. (Optional) Set a caption template with `{clipName}`, `{date}`, `{time}`, `{duration}`, `{fileName}`, and `{sourceName}` placeholders
 
 **Queue management:**
 - Add exported clips to the queue
@@ -58,6 +61,14 @@ Go to the **Telegram** tab.
 - **Batch Schedule**: set a start time + interval to space out multiple uploads
 - **Publish Now**: immediately upload a queued item
 - Click **Retry** on failed items, **Skip** to cancel
+
+**Persistence and privacy:** Telegram settings and queue data are stored in the
+local app data directory so they survive app restarts. The bot token is masked
+in the UI and Rust logs, but it is stored locally in plaintext JSON on this
+machine. Treat the Windows user account and app data folder as sensitive.
+
+Scheduled publishing only runs while the app is open and the Telegram
+publishing toggle is enabled.
 
 **Scheduler limitation:** The Telegram scheduler polls every 30 seconds while the app is open. If you close the app before a scheduled publish time, the item will be marked as **missed** on next launch — you can Publish Now, Reschedule, or Skip it.
 
@@ -71,6 +82,7 @@ Go to the **Telegram** tab.
 - Telegram Bot API 50 MB file size limit
 - No undo/redo for clip edits
 - No multi-track timeline or transitions
+- Manual smoke testing is required before client delivery
 
 ## Build Notes
 

@@ -343,6 +343,11 @@ Stored via `@tauri-apps/plugin-store` as a single JSON file.
 On `load_project` in Rust: if `source_videos` is empty but legacy single-`source_video` + `clips` exist, wrap them into a single-element `source_videos` array. Frontend `loadFromProject` in `projectStore.tsx` handles the same case. Migration is one-way (always saves new format).
 
 ### Telegram Data Model
+Current queue records persist `clip_id`, `source_name`, `source_path`, and
+`duration` in addition to the original queue fields. These fields are used for
+duplicate prevention and caption placeholder replacement. Bot tokens are masked
+in UI/logs but stored locally in plaintext JSON.
+
 - **Settings:** `{ bot_token, chat_id, enabled, caption_template, silent, protect_content }` — stored in `app_data_dir/telegram_settings.json`
 - **Queue:** `[{ id, clip_name, file_path, file_size, caption, scheduled_time, status, error }]` — stored in `app_data_dir/telegram_queue.json`
 
@@ -427,6 +432,11 @@ The `open_folder` command (which intentionally opens Explorer) is unaffected.
 `main.rs` already has `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]` for release builds.
 
 ### Release Verification (2026-06-02)
+Current blocker-fix verification must be rerun. Do not treat this build as
+client-ready until `npx tsc --noEmit`, `npx vite build`, `cargo check`,
+`npx tauri build`, and the manual smoke test pass. On Windows, Rust/Tauri
+verification requires an initialized MSVC x64 environment.
+
 | Check | Result |
 |---|---|
 | `npx tsc -b` | ✅ Pass |
@@ -490,6 +500,9 @@ Frontend (TelegramView.tsx)               Rust Backend (lib.rs)
 | `skipped` | User skipped the item |
 
 ### Caption Template
+Current supported placeholders include `{clipName}`, `{date}`, `{time}`,
+`{duration}`, `{fileName}`, and `{sourceName}`.
+
 Supports placeholders replaced at publish time:
 - `{clipName}` — clip name/id
 - `{date}` — current date
@@ -645,8 +658,8 @@ Build requires the MSVC compiler toolchain. Use one of:
 ### Build Output
 ```
 src-tauri\target\release\vcutter.exe                                    ~15 MB
-src-tauri\target\release\bundle\msi\VCutter_1.0.0_x64_en-US.msi        ~5 MB
-src-tauri\target\release\bundle\nsis\VCutter_1.0.0_x64-setup.exe       ~4 MB
+src-tauri\target\release\bundle\msi\VCutter_0.1.0_x64_en-US.msi        ~5 MB
+src-tauri\target\release\bundle\nsis\VCutter_0.1.0_x64-setup.exe       ~4 MB
 ```
 
 ### Verified Toolchain

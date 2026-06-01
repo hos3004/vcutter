@@ -1,6 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { TelegramSettings, TelegramQueueItem } from "../types";
 
+export async function getTelegramStoragePaths(): Promise<{ settingsPath: string; queuePath: string }> {
+  const result = await invoke<{ settings_path: string; queue_path: string }>("get_telegram_storage_paths");
+  return {
+    settingsPath: result.settings_path,
+    queuePath: result.queue_path,
+  };
+}
+
 export async function validateTelegramBot(token: string, chatId: string): Promise<string> {
   return await invoke<string>("validate_telegram_bot", { token, chatId });
 }
@@ -61,9 +69,13 @@ export async function loadTelegramSettings(path: string): Promise<TelegramSettin
 export async function saveTelegramQueue(path: string, queue: TelegramQueueItem[]): Promise<void> {
   const rustQueue = queue.map((item) => ({
     id: item.id,
+    clip_id: item.clipId || "",
     clip_name: item.clipName,
+    source_name: item.sourceName || "",
+    source_path: item.sourcePath || "",
     file_path: item.filePath,
     file_size: item.fileSize,
+    duration: item.duration || 0,
     scheduled_time: item.scheduledTime,
     caption: item.caption,
     status: item.status,
@@ -76,9 +88,13 @@ export async function saveTelegramQueue(path: string, queue: TelegramQueueItem[]
 export async function loadTelegramQueue(path: string): Promise<TelegramQueueItem[]> {
   const result = await invoke<Array<{
     id: string;
+    clip_id?: string;
     clip_name: string;
+    source_name?: string;
+    source_path?: string;
     file_path: string;
     file_size: number;
+    duration?: number;
     scheduled_time: string;
     caption: string;
     status: string;
@@ -87,9 +103,13 @@ export async function loadTelegramQueue(path: string): Promise<TelegramQueueItem
   }>>("load_telegram_queue", { path });
   return result.map((item) => ({
     id: item.id,
+    clipId: item.clip_id || undefined,
     clipName: item.clip_name,
+    sourceName: item.source_name || undefined,
+    sourcePath: item.source_path || undefined,
     filePath: item.file_path,
     fileSize: item.file_size,
+    duration: item.duration || undefined,
     scheduledTime: item.scheduled_time,
     caption: item.caption,
     status: item.status as TelegramQueueItem["status"],

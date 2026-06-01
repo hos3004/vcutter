@@ -61,14 +61,14 @@ export default function TelegramView() {
     }
   };
 
-  const handleAddToQueue = () => {
+  const handleAddToQueue = async () => {
     const items = exportedClips.map((s) => ({
+      clipId: s.clipId,
       clipName: s.clipId,
       filePath: s.outputPath!,
-      fileSize: 0,
     }));
-    addToQueue(items);
-    saveQueue();
+    await addToQueue(items);
+    await saveQueue();
   };
 
   const handlePublishNow = async (id: string) => {
@@ -217,6 +217,11 @@ export default function TelegramView() {
       {/* Settings */}
       <div className="card telegram-settings">
         <div className="card-title">Telegram Publishing Settings</div>
+        {!settings.enabled && (
+          <div className="error-message">
+            Scheduled publishing is disabled. Queue items will remain pending until it is enabled.
+          </div>
+        )}
 
         <div className="settings-field">
           <label className="field-label">Bot Token</label>
@@ -276,7 +281,7 @@ export default function TelegramView() {
             spellCheck={false}
           />
           <div className="tg-placeholders">
-            Available: {"{clipName}"} {"{date}"} {"{time}"} {"{duration}"} {"{fileName}"}
+            Available: {"{clipName}"} {"{date}"} {"{time}"} {"{duration}"} {"{fileName}"} {"{sourceName}"}
           </div>
         </div>
 
@@ -318,6 +323,11 @@ export default function TelegramView() {
       {/* Queue */}
       <div className="card telegram-queue">
         <div className="card-title">Publishing Queue</div>
+        {!settings.enabled && queue.length > 0 && (
+          <div className="card-description" style={{ color: "var(--warning)" }}>
+            Scheduler is paused while Telegram publishing is disabled.
+          </div>
+        )}
 
         {exportedClips.length > 0 && (
           <div className="tg-add-queue">

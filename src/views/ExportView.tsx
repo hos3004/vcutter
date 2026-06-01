@@ -137,17 +137,26 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
     }
   };
 
-  const handleAddToTelegram = () => {
+  const handleAddToTelegram = async () => {
     const items = Object.values(exportStatuses)
       .filter((s) => s.status === "done" && s.outputPath)
-      .map((s) => ({
-        clipName: s.clipId,
-        filePath: s.outputPath!,
-        fileSize: 0,
-      }));
+      .map((s) => {
+        const source = sourceVideos.find((sv) => sv.clips.some((clip) => clip.id === s.clipId));
+        const clip = source?.clips.find((c) => c.id === s.clipId);
+        return {
+          clipId: s.clipId,
+          clipName: clip?.name || s.clipId,
+          sourceName: source?.video.path.split(/[\\/]/).pop(),
+          sourcePath: source?.video.path,
+          filePath: s.outputPath!,
+          caption: clip?.caption,
+          scheduledTime: clip?.scheduledAt || undefined,
+          duration: clip ? clip.outPoint - clip.inPoint : undefined,
+        };
+      });
     if (items.length > 0) {
-      addToQueue(items);
-      saveQueue();
+      await addToQueue(items);
+      await saveQueue();
     }
   };
 
