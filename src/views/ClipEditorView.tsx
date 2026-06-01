@@ -8,7 +8,7 @@ import VideoPlayer from "../components/VideoPlayer";
 import ClipList from "../components/ClipList";
 import OverlayPanel from "../components/OverlayPanel";
 import SourceVideoList from "../components/SourceVideoList";
-import { exportAll } from "../commands/export";
+import { exportClip } from "../commands/export";
 import { formatTime, formatTimePrecise, formatDuration } from "../utils/time";
 import type { Clip, ExportStatus } from "../types";
 import type { ExportProgress as RustExportProgress } from "../commands/export";
@@ -148,52 +148,36 @@ export default function ClipEditorView() {
       updateClip(clip.id, { exportStatus: "pending" });
     });
 
-    const channel = new Channel<RustExportProgress>();
-    channel.onmessage = async (progress: RustExportProgress) => {
-      const status: ExportStatus = {
-        clipId: progress.clip_id,
-        status: progress.status as ExportStatus["status"],
-        progress: progress.progress,
-        error: progress.error,
-        outputPath: progress.output_path,
-      };
-      updateExportStatus(status);
+    const applyTerminalStatus = async (
+      request: typeof allRequests[number],
+      terminal: ExportStatus,
+    ) => {
+      updateExportStatus(terminal);
       setBatchState((prev) => ({
         ...prev,
-        statuses: { ...prev.statuses, [progress.clip_id]: status },
+        statuses: { ...prev.statuses, [terminal.clipId]: terminal },
+        completedClips: Math.min(prev.completedClips + 1, prev.totalClips),
       }));
 
-      if (progress.status === "done" || progress.status === "error") {
-        const request = allRequests.find((r) => r.clip.id === progress.clip_id);
-        const clip = request?.clip;
-        if (clip && request) {
-          updateClip(clip.id, {
-            exportStatus: progress.status === "done" ? "done" : "error",
-            exportedFilePath: progress.output_path || "",
-          });
+      updateClip(request.clip.id, {
+        exportStatus: terminal.status === "done" ? "done" : "error",
+        exportedFilePath: terminal.outputPath || "",
+      });
 
-          // If done and publish enabled, add to Telegram queue
-          if (progress.status === "done" && progress.output_path && clip.publishEnabled) {
-            const addedItems = await addToQueue([{
-              clipId: clip.id,
-              clipName: clip.name,
-              sourceName: request.sourceName,
-              sourcePath: request.sourcePath,
-              filePath: progress.output_path,
-              caption: clip.caption,
-              scheduledTime: clip.scheduledAt || undefined,
-              duration: request.duration,
-            }]);
-            // Store the Telegram queue item reference
-            if (addedItems[0]) {
-              updateClip(clip.id, { telegramQueueItemId: addedItems[0].id });
-            }
-          }
+      if (terminal.status === "done" && terminal.outputPath && request.clip.publishEnabled) {
+        const addedItems = await addToQueue([{
+          clipId: request.clip.id,
+          clipName: request.clip.name,
+          sourceName: request.sourceName,
+          sourcePath: request.sourcePath,
+          filePath: terminal.outputPath,
+          caption: request.clip.caption,
+          scheduledTime: request.clip.scheduledAt || undefined,
+          duration: request.duration,
+        }]);
+        if (addedItems[0]) {
+          updateClip(request.clip.id, { telegramQueueItemId: addedItems[0].id });
         }
-        setBatchState((prev) => ({
-          ...prev,
-          completedClips: prev.completedClips + 1,
-        }));
       }
     };
 
@@ -201,7 +185,8 @@ export default function ClipEditorView() {
       await saveProject().catch(() => {});
 
       // Process sequentially
-      for (const { clip, sourcePath, outputDir } of allRequests) {
+      for (const request of allRequests) {
+        const { clip, sourcePath, outputDir } = request;
         const safeName = clip.name.replace(/[<>:"/\\|?*]/g, "_");
         const outputFilePath = `${outputDir}\\${safeName}.mp4`;
 
@@ -214,25 +199,65 @@ export default function ClipEditorView() {
           },
         }));
 
-        await exportAll(
-          [{
+        let terminalStatus: ExportStatus | null = null;
+        const channel = new Channel<RustExportProgress>();
+        channel.onmessage = (progress: RustExportProgress) => {
+          const status: ExportStatus = {
+            clipId: progress.clip_id,
+            status: progress.status as ExportStatus["status"],
+            progress: progress.progress,
+            error: progress.error,
+            outputPath: progress.output_path,
+          };
+          updateExportStatus(status);
+          setBatchState((prev) => ({
+            ...prev,
+            statuses: { ...prev.statuses, [progress.clip_id]: status },
+          }));
+          if (progress.status === "done" || progress.status === "error") {
+            terminalStatus = status;
+          }
+        };
+
+        try {
+          await exportClip(
+            {
+              clipId: clip.id,
+              sourcePath,
+              startTime: clip.inPoint,
+              endTime: clip.outPoint,
+              outputPath: outputFilePath,
+              logoEnabled: overlay.logoEnabled,
+              logoPath: overlay.logoPath,
+              textEnabled: overlay.textEnabled,
+              text: overlay.text,
+              fontSize: overlay.fontSize,
+              fontColor: overlay.fontColor,
+              introPath,
+              outroPath,
+            },
+            hwAccel,
+            channel,
+          );
+        } catch (err) {
+          terminalStatus = {
             clipId: clip.id,
-            sourcePath,
-            startTime: clip.inPoint,
-            endTime: clip.outPoint,
-            outputPath: outputFilePath,
-            logoEnabled: overlay.logoEnabled,
-            logoPath: overlay.logoPath,
-            textEnabled: overlay.textEnabled,
-            text: overlay.text,
-            fontSize: overlay.fontSize,
-            fontColor: overlay.fontColor,
-            introPath,
-            outroPath,
-          }],
-          hwAccel,
-          channel,
-        );
+            status: "error",
+            progress: 0,
+            error: err instanceof Error ? err.message : String(err),
+          };
+        }
+
+        if (!terminalStatus) {
+          terminalStatus = {
+            clipId: clip.id,
+            status: "error",
+            progress: 0,
+            error: "Export finished without a final done/error status.",
+          };
+        }
+
+        await applyTerminalStatus(request, terminalStatus);
       }
     } catch (err) {
       console.error("Batch processing error:", err);
@@ -386,7 +411,11 @@ export default function ClipEditorView() {
         <div className="batch-overlay" onClick={() => { if (!batchState.isRunning) setShowBatchProgress(false); }}>
           <div className="batch-overlay-content" onClick={(e) => e.stopPropagation()}>
             <div className="card-title">
-              {batchState.isRunning ? "Batch Processing..." : "Batch Complete"}
+              {batchState.isRunning
+                ? "Batch Processing..."
+                : batchState.completedClips >= batchState.totalClips
+                  ? "Batch Complete"
+                  : "Batch Incomplete"}
             </div>
             <div className="batch-progress-summary">
               <span>Completed: {batchState.completedClips} / {batchState.totalClips}</span>
