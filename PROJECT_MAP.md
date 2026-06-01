@@ -4,16 +4,21 @@
 
 | Technology | Version | Reason |
 |---|---|---|
-| **Tauri** (Rust) | v2.11.2 | Latest stable, small binaries, secure IPC, native sidecar support for FFmpeg |
-| **@tauri-apps/api** | v2.11.0 | Matches Tauri core, typed IPC commands |
-| **@tauri-apps/plugin-store** | Latest | Persistent key-value project storage (no SQLite overhead) |
-| **@tauri-apps/plugin-dialog** | Latest | Native file picker for video/logo/intro/outro import |
-| **@tauri-apps/plugin-shell** | Latest | FFmpeg/FFprobe sidecar execution with allowlist |
-| **React** | 19.2.x | Stable, concurrent rendering, widely supported |
+| **Tauri CLI** | 2.11.2 | Latest stable, small binaries, secure IPC, native sidecar support for FFmpeg |
+| **Tauri Core** (Rust) | 2.11.2 | Matches CLI, stable Rust bindings |
+| **@tauri-apps/api** | 2.11.0 | Matches Tauri core, typed IPC commands |
+| **@tauri-apps/plugin-store** | Latest compatible | Persistent key-value project storage (no SQLite overhead) |
+| **@tauri-apps/plugin-dialog** | Latest compatible | Native file picker for video/logo/intro/outro import |
+| **@tauri-apps/plugin-shell** | Latest compatible | FFmpeg/FFprobe sidecar execution with allowlist |
+| **@tauri-apps/plugin-log** | Latest compatible | Structured logging bridge |
+| **React** | 19.2.6 | Latest stable, concurrent rendering, widely supported |
 | **TypeScript** | 6.0.3 | Latest stable, bridge to TS 7.0 |
-| **Vite** | 8.0.x | Fast HMR, native ESM, Tauri plugin support |
-| **Rust** | 1.96.0 | Latest stable toolchain |
+| **Vite** | 8.0.14 | Latest stable, fast HMR, native ESM, Tauri plugin support |
+| **Rust** | 1.96.0 | Latest stable toolchain (2026-05-28) |
 | **FFmpeg/FFprobe** | 7.x (bundled sidecar) | Hardware-accelerated encoding, cross-platform |
+| **Node.js** | 20.19+ or 22.12+ | Minimum required by Vite 8.x |
+
+**Pinned versions rationale:** Exact patch versions are pinned for reproducibility. React 19.2.6, TypeScript 6.0.3, Vite 8.0.14, Tauri 2.11.2, and Rust 1.96.0 are the latest stable releases as of June 2026. Node.js 20.19+ or 22.12+ is required by Vite 8.x per official compatibility matrix.
 
 **No SQLite.** Project data is a single JSON file via `@tauri-apps/plugin-store`. This is sufficient for one client, one project at a time, with simple save/load.
 
