@@ -23,6 +23,7 @@ export default function ClipEditorView() {
     introPath,
     outroPath,
     outputPath,
+    setOutputPath,
     selectedClipId,
     setOverlay,
     setIntroPath,
@@ -106,6 +107,27 @@ export default function ClipEditorView() {
     if (exportRef.current) return;
     exportRef.current = true;
 
+    let batchOutputPath = outputPath;
+    if (!batchOutputPath) {
+      try {
+        const selectedOutput = await open({
+          directory: true,
+          multiple: false,
+          title: "Select output folder",
+        });
+        if (!selectedOutput) {
+          exportRef.current = false;
+          return;
+        }
+        batchOutputPath = selectedOutput as string;
+        setOutputPath(batchOutputPath);
+      } catch (err) {
+        setImportError(err instanceof Error ? err.message : String(err));
+        exportRef.current = false;
+        return;
+      }
+    }
+
     const allRequests: Array<{
       clip: Clip;
       sourcePath: string;
@@ -115,14 +137,13 @@ export default function ClipEditorView() {
     }> = [];
 
     for (const sv of sourceVideos) {
-      const outputDir = outputPath || sv.video.path.substring(0, Math.max(sv.video.path.lastIndexOf("\\"), sv.video.path.lastIndexOf("/")));
       for (const clip of sv.clips) {
         allRequests.push({
           clip,
           sourcePath: sv.video.path,
           sourceName: sv.video.path.split(/[\\/]/).pop() || sv.video.path,
           duration: clip.outPoint - clip.inPoint,
-          outputDir,
+          outputDir: batchOutputPath,
         });
       }
     }
@@ -271,7 +292,7 @@ export default function ClipEditorView() {
       await saveQueue().catch(() => {});
       await saveProject().catch(() => {});
     }
-  }, [sourceVideos, outputPath, overlay, introPath, outroPath, hwAccel, updateClip, updateExportStatus, addToQueue, saveProject, saveQueue]);
+  }, [sourceVideos, outputPath, setOutputPath, overlay, introPath, outroPath, hwAccel, updateClip, updateExportStatus, addToQueue, saveProject, saveQueue]);
 
   const hasPublishClips = clips.some((c) => c.publishEnabled);
 
@@ -386,7 +407,7 @@ export default function ClipEditorView() {
               <button
                 className="btn btn-primary"
                 onClick={processBatch}
-                disabled={batchState.isRunning || !outputPath}
+                disabled={batchState.isRunning}
               >
                 {batchState.isRunning ? "Processing..." : "Process All"}
               </button>
@@ -398,7 +419,7 @@ export default function ClipEditorView() {
             )}
             {!outputPath && (
               <div className="card-description" style={{ marginTop: "0.375rem", fontSize: "0.75rem", color: "var(--warning)" }}>
-                Set an output folder in Export view first.
+                You will be asked to select an output folder before processing starts.
               </div>
             )}
             {importError && <div className="error-message" style={{ marginTop: "0.5rem" }}>{importError}</div>}
