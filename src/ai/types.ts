@@ -36,6 +36,16 @@ export interface ClipEvidence {
   source: string;
 }
 
+export interface PromptContentSegment {
+  id: string;
+  sourceVideoId: string;
+  startMs: number;
+  endMs: number;
+  text: string;
+  source: "transcript" | "scene" | "shot" | "keyframe" | "provider-summary";
+  evidenceIds: string[];
+}
+
 export interface ClipCandidate {
   sourceVideoId: string;
   startMs: number;

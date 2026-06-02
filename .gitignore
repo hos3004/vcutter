@@ -1,6 +1,11 @@
 # Dependencies
 node_modules/
 
+# Local secrets
+.env
+.env.local
+.env.*.local
+
 # Build output
 dist/
 

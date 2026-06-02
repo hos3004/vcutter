@@ -764,3 +764,78 @@ Pending for a future approved phase:
 - Add secure credential storage and provider consent UX.
 - Add review UI for AI clip candidates.
 - Run paid/trial account checks for Azure trial/API availability and exact pricing in the target tenant.
+- Phase B0 addendum: `AI_BENCHMARK_RUNBOOK.md`, `AI_BENCHMARK_RESULTS_TEMPLATE.md`, `.env.example`, and `src/ai/benchmark/*` define a benchmark kit only. These files are isolated from the VCutter runtime and do not change export, Telegram, manual editing, or Process All behavior.
+
+---
+
+## [AI_ANALYSIS_LAB]
+
+Phase B0 extends the completed Phase A research with a safe benchmark kit. This is still not production AI integration. The app runtime has no AI routes, no AI UI entry point, no provider calls, and no automatic clip creation.
+
+Added Phase B0 files:
+
+| File | Purpose |
+|---|---|
+| `AI_BENCHMARK_RUNBOOK.md` | Step-by-step benchmark workflow for real Arabic/Egyptian samples |
+| `AI_BENCHMARK_RESULTS_TEMPLATE.md` | Manual results table and provider decision matrix |
+| `.env.example` | Environment variable names only, with no secrets |
+| `src/ai/benchmark/types.ts` | Benchmark-only TypeScript contracts |
+| `src/ai/benchmark/scoring.ts` | Pure scoring helpers |
+| `src/ai/benchmark/mockProvider.ts` | Deterministic offline provider |
+| `src/ai/benchmark/sampleData.ts` | Small mock sample catalog and normalized mock output |
+
+## [AI_PROVIDER_BENCHMARK]
+
+Phase B0 prepares comparison of Azure AI Video Indexer, Azure Content Understanding, Munsit or another Arabic ASR specialist, OpenAI or Whisper fallback, and an offline mock provider.
+
+Benchmark dimensions:
+
+- Transcript quality
+- Timestamp accuracy
+- Speaker diarization when available
+- Clip selection usefulness
+- Cost per hour
+- Latency
+- File limits
+- Privacy risk
+- Integration difficulty
+
+The benchmark should use 5-10 real Arabic/Egyptian samples of 5-10 minutes each, with at least 2-3 manually corrected reference transcripts for WER/CER.
+
+## [PROVIDER_INTERFACE]
+
+Future provider adapters must return normalized outputs only:
+
+- `TranscriptSegment[]`
+- `PromptContentSegment[]`
+- `ClipCandidate[]`
+
+The benchmark evaluates normalized outputs through `ProviderBenchmarkResult`, not vendor-specific raw JSON. This keeps future provider work isolated behind the documented adapter boundary.
+
+## [ORPHANS & PENDING]
+
+Phase B0 current state:
+
+- Benchmark kit is ready for offline mock runs.
+- `.env.example` is committed, while `.env` and local env variants are ignored.
+- Real provider adapters are not implemented yet.
+- No API keys are required at build time.
+- No benchmark file is imported by the app runtime.
+- Manual import, editor, export, Telegram, and Process All behavior remains unchanged.
+
+Pending after Phase B0:
+
+- Collect real Arabic/Egyptian benchmark samples.
+- Prepare 2-3 manually corrected reference transcripts.
+- Add real provider adapters only after credentials and provider consent are available.
+- Run provider comparisons and fill `AI_BENCHMARK_RESULTS_TEMPLATE.md`.
+- Choose a production provider only after user review and approval.
+
+## [MILESTONES]
+
+AI milestone addendum:
+
+| # | Milestone | Status |
+|---|---|---|
+| 12 | AI Provider Benchmark & Analysis Lab Phase A | Complete |
+| 13 | AI Benchmark Kit Phase B0 | Complete |
