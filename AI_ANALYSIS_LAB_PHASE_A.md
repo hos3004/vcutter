@@ -181,3 +181,19 @@ Provider implementation order:
 2. Arabic ASR Specialist + LLM after benchmark media is selected.
 3. Azure AI Video Indexer as optional visual-insight provider.
 4. Azure Content Understanding as optional structured-extraction provider if its video output proves useful.
+
+## Phase B2 Update: Speechmatics
+
+Speechmatics Batch Speech-to-Text is the first real Arabic transcription benchmark adapter. It is used only inside VCutter AI Lab and the benchmark runner.
+
+Operational notes:
+
+- Authentication uses `Authorization: Bearer API_KEY`.
+- Batch jobs must be created, polled, and fetched from the same SaaS region.
+- Default region is EU1, with US1 and AU1 selectable.
+- Default language is `ar`.
+- Output is fetched as `json-v2`.
+- Audio/video is uploaded to Speechmatics cloud for processing.
+- Pricing and free minutes must be verified from the user's Speechmatics account.
+- Azure remains optional for video insights.
+- OpenAI remains available as a smoke-test and fallback transcription provider.

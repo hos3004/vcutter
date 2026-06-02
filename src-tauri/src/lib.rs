@@ -128,6 +128,101 @@ pub struct OpenAITranscriptionResult {
     pub raw_json: String,
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechmaticsProviderConfig {
+    pub api_key: String,
+    pub region: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechmaticsStartRequest {
+    pub api_key: String,
+    pub region: String,
+    pub file_path: String,
+    pub language: String,
+    pub operating_point: String,
+    pub diarization: String,
+    pub enable_punctuation: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechmaticsJobRef {
+    pub job_id: String,
+    pub region: String,
+    pub status: String,
+    pub raw_json: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechmaticsJobStatusRequest {
+    pub api_key: String,
+    pub region: String,
+    pub job_id: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechmaticsJobStatus {
+    pub job_id: String,
+    pub region: String,
+    pub status: String,
+    pub duration: Option<f64>,
+    pub errors: Vec<String>,
+    pub raw_json: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NormalizedTranscriptSegment {
+    pub id: String,
+    pub source_video_id: String,
+    pub start_ms: u64,
+    pub end_ms: u64,
+    pub text: String,
+    pub language: Option<String>,
+    pub confidence: Option<f64>,
+    pub speaker_id: Option<String>,
+    pub provider_segment_id: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NormalizedPromptContentSegment {
+    pub id: String,
+    pub source_video_id: String,
+    pub start_ms: u64,
+    pub end_ms: u64,
+    pub text: String,
+    pub source: String,
+    pub evidence_ids: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechmaticsTranscriptResult {
+    pub provider_id: String,
+    pub job_id: String,
+    pub region: String,
+    pub language: String,
+    pub text: String,
+    pub transcript: Vec<NormalizedTranscriptSegment>,
+    pub prompt_content: Vec<NormalizedPromptContentSegment>,
+    pub raw_json: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechmaticsUsageResult {
+    pub provider_id: String,
+    pub region: String,
+    pub raw_json: String,
+    pub summary: String,
+}
+
 struct AppState {
     hw_accel: Mutex<String>,
 }
@@ -213,6 +308,284 @@ fn media_mime_type(path: &Path) -> Result<&'static str, String> {
         Some("webm") => Ok("audio/webm"),
         _ => Err("Unsupported file type. Use mp3, mp4, mpeg, mpga, m4a, wav, or webm.".to_string()),
     }
+}
+
+fn speechmatics_base_url(region: &str) -> Result<&'static str, String> {
+    match region {
+        "eu1" => Ok("https://eu1.asr.api.speechmatics.com"),
+        "us1" => Ok("https://us1.asr.api.speechmatics.com"),
+        "au1" => Ok("https://au1.asr.api.speechmatics.com"),
+        _ => Err("Unsupported Speechmatics region. Use EU1, US1, or AU1.".to_string()),
+    }
+}
+
+fn speechmatics_media_mime_type(path: &Path) -> Result<&'static str, String> {
+    match path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(|extension| extension.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("wav") => Ok("audio/wav"),
+        Some("mp3") | Some("mpeg") => Ok("audio/mpeg"),
+        Some("aac") => Ok("audio/aac"),
+        Some("ogg") => Ok("audio/ogg"),
+        Some("amr") => Ok("audio/amr"),
+        Some("m4a") => Ok("audio/mp4"),
+        Some("mp4") => Ok("video/mp4"),
+        Some("flac") => Ok("audio/flac"),
+        _ => Err("Unsupported Speechmatics file type. Use wav, mp3, aac, ogg, mpeg, amr, m4a, mp4, or flac.".to_string()),
+    }
+}
+
+fn clean_api_key(api_key: &str) -> Result<String, String> {
+    let trimmed = api_key.trim();
+    if trimmed.is_empty() {
+        return Err("API key is required.".to_string());
+    }
+    Ok(trimmed.to_string())
+}
+
+fn format_api_error(prefix: &str, status: reqwest::StatusCode, body: &str) -> String {
+    let message = serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|value| {
+            value["error"]
+                .as_str()
+                .or_else(|| value["error"]["message"].as_str())
+                .or_else(|| value["message"].as_str())
+                .map(|text| text.to_string())
+        })
+        .unwrap_or_else(|| body.chars().take(500).collect::<String>());
+    format!("{} failed ({}): {}", prefix, status, message)
+}
+
+fn speechmatics_job_id(value: &serde_json::Value) -> Option<String> {
+    value["id"]
+        .as_str()
+        .or_else(|| value["job"]["id"].as_str())
+        .map(|id| id.to_string())
+}
+
+fn speechmatics_job_status_value(value: &serde_json::Value) -> String {
+    value["status"]
+        .as_str()
+        .or_else(|| value["job"]["status"].as_str())
+        .unwrap_or("unknown")
+        .to_string()
+}
+
+fn speechmatics_job_duration(value: &serde_json::Value) -> Option<f64> {
+    value["duration"]
+        .as_f64()
+        .or_else(|| value["job"]["duration"].as_f64())
+}
+
+fn speechmatics_job_errors(value: &serde_json::Value) -> Vec<String> {
+    let errors = value["errors"]
+        .as_array()
+        .or_else(|| value["job"]["errors"].as_array());
+
+    errors
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| {
+                    item["message"]
+                        .as_str()
+                        .or_else(|| item.as_str())
+                        .map(|message| message.to_string())
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn seconds_to_ms(value: f64) -> u64 {
+    if !value.is_finite() || value <= 0.0 {
+        return 0;
+    }
+    (value * 1000.0).round() as u64
+}
+
+fn append_transcript_token(text: &mut String, content: &str, attaches_to: Option<&str>) {
+    if content.trim().is_empty() {
+        return;
+    }
+
+    if text.is_empty() || attaches_to == Some("previous") || [".", ",", "!", "?", ":", ";", "،", "؟"].contains(&content) {
+        text.push_str(content);
+    } else {
+        text.push(' ');
+        text.push_str(content);
+    }
+}
+
+fn normalize_speechmatics_transcript(
+    job_id: &str,
+    region: &str,
+    transcript_json: &serde_json::Value,
+) -> (String, Vec<NormalizedTranscriptSegment>, Vec<NormalizedPromptContentSegment>, String) {
+    let mut full_text = String::new();
+    let mut segments = Vec::new();
+    let mut prompt_content = Vec::new();
+    let mut current_text = String::new();
+    let mut current_start_ms: Option<u64> = None;
+    let mut current_end_ms: u64 = 0;
+    let mut current_speaker: Option<String> = None;
+    let mut current_language: Option<String> = None;
+    let mut confidence_sum = 0.0;
+    let mut confidence_count = 0.0;
+
+    let results = transcript_json["results"].as_array().cloned().unwrap_or_default();
+
+    for item in results {
+        let alternative = item["alternatives"].as_array().and_then(|alts| alts.first());
+        let Some(alternative) = alternative else {
+            continue;
+        };
+
+        let content = alternative["content"].as_str().unwrap_or("");
+        let item_type = item["type"].as_str().unwrap_or("");
+        let start_ms = seconds_to_ms(item["start_time"].as_f64().unwrap_or(0.0));
+        let end_ms = seconds_to_ms(item["end_time"].as_f64().unwrap_or(item["start_time"].as_f64().unwrap_or(0.0)));
+        let speaker = alternative["speaker"].as_str().map(|speaker| speaker.to_string());
+        let language = alternative["language"].as_str().map(|language| language.to_string());
+        let confidence = alternative["confidence"].as_f64();
+        let attaches_to = item["attaches_to"].as_str();
+
+        append_transcript_token(&mut full_text, content, attaches_to);
+
+        if current_start_ms.is_none() {
+            current_start_ms = Some(start_ms);
+        }
+
+        let speaker_changed = item_type == "word"
+            && current_speaker.is_some()
+            && speaker.is_some()
+            && current_speaker != speaker;
+
+        if speaker_changed && !current_text.trim().is_empty() {
+            push_speechmatics_segment(
+                job_id,
+                region,
+                &mut segments,
+                &mut prompt_content,
+                current_start_ms.unwrap_or(0),
+                current_end_ms,
+                &current_text,
+                current_language.clone(),
+                current_speaker.clone(),
+                confidence_sum,
+                confidence_count,
+            );
+            current_text.clear();
+            current_start_ms = Some(start_ms);
+            confidence_sum = 0.0;
+            confidence_count = 0.0;
+        }
+
+        append_transcript_token(&mut current_text, content, attaches_to);
+        current_end_ms = end_ms;
+        if speaker.is_some() {
+            current_speaker = speaker;
+        }
+        if language.is_some() {
+            current_language = language;
+        }
+        if let Some(confidence) = confidence {
+            confidence_sum += confidence;
+            confidence_count += 1.0;
+        }
+
+        if item["is_eos"].as_bool().unwrap_or(false) && !current_text.trim().is_empty() {
+            push_speechmatics_segment(
+                job_id,
+                region,
+                &mut segments,
+                &mut prompt_content,
+                current_start_ms.unwrap_or(0),
+                current_end_ms,
+                &current_text,
+                current_language.clone(),
+                current_speaker.clone(),
+                confidence_sum,
+                confidence_count,
+            );
+            current_text.clear();
+            current_start_ms = None;
+            confidence_sum = 0.0;
+            confidence_count = 0.0;
+        }
+    }
+
+    if !current_text.trim().is_empty() {
+        push_speechmatics_segment(
+            job_id,
+            region,
+            &mut segments,
+            &mut prompt_content,
+            current_start_ms.unwrap_or(0),
+            current_end_ms,
+            &current_text,
+            current_language,
+            current_speaker,
+            confidence_sum,
+            confidence_count,
+        );
+    }
+
+    let language = segments
+        .iter()
+        .find_map(|segment| segment.language.clone())
+        .unwrap_or_else(|| "ar".to_string());
+
+    (full_text, segments, prompt_content, language)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_speechmatics_segment(
+    job_id: &str,
+    region: &str,
+    segments: &mut Vec<NormalizedTranscriptSegment>,
+    prompt_content: &mut Vec<NormalizedPromptContentSegment>,
+    start_ms: u64,
+    end_ms: u64,
+    text: &str,
+    language: Option<String>,
+    speaker_id: Option<String>,
+    confidence_sum: f64,
+    confidence_count: f64,
+) {
+    let index = segments.len() + 1;
+    let id = format!("speechmatics-{}-segment-{}", job_id, index);
+    let confidence = if confidence_count > 0.0 {
+        Some(confidence_sum / confidence_count)
+    } else {
+        None
+    };
+
+    segments.push(NormalizedTranscriptSegment {
+        id: id.clone(),
+        source_video_id: job_id.to_string(),
+        start_ms,
+        end_ms,
+        text: text.trim().to_string(),
+        language,
+        confidence,
+        speaker_id,
+        provider_segment_id: Some(format!("{}:{}", region, index)),
+    });
+
+    prompt_content.push(NormalizedPromptContentSegment {
+        id: format!("speechmatics-{}-prompt-{}", job_id, index),
+        source_video_id: job_id.to_string(),
+        start_ms,
+        end_ms,
+        text: text.trim().to_string(),
+        source: "transcript".to_string(),
+        evidence_ids: vec![id],
+    });
 }
 
 fn run_ffmpeg_step(args: &[String], step_name: &str) -> Result<(), String> {
@@ -424,6 +797,266 @@ async fn ai_openai_transcribe(
         language: request.language,
         text,
         raw_json,
+    })
+}
+
+#[tauri::command]
+async fn test_speechmatics_connection(
+    config: SpeechmaticsProviderConfig,
+) -> Result<SpeechmaticsJobStatus, String> {
+    let api_key = clean_api_key(&config.api_key)?;
+    let base_url = speechmatics_base_url(&config.region)?;
+    let url = format!("{}/v2/jobs", base_url);
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+
+    let resp = client
+        .get(&url)
+        .bearer_auth(api_key)
+        .send()
+        .await
+        .map_err(|e| format!("Speechmatics connection failed: {}", e))?;
+
+    let status = resp.status();
+    let body_text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read Speechmatics response: {}", e))?;
+
+    if !status.is_success() {
+        return Err(format_api_error("Speechmatics connection test", status, &body_text));
+    }
+
+    Ok(SpeechmaticsJobStatus {
+        job_id: "connection-test".to_string(),
+        region: config.region,
+        status: "connected".to_string(),
+        duration: None,
+        errors: Vec::new(),
+        raw_json: body_text,
+    })
+}
+
+#[tauri::command]
+async fn start_speechmatics_batch_transcription(
+    request: SpeechmaticsStartRequest,
+) -> Result<SpeechmaticsJobRef, String> {
+    let api_key = clean_api_key(&request.api_key)?;
+    let base_url = speechmatics_base_url(&request.region)?;
+    let path = PathBuf::from(&request.file_path);
+
+    if !path.exists() {
+        return Err(format!("File not found: {}", request.file_path));
+    }
+
+    let metadata = std::fs::metadata(&path).map_err(|e| format!("Cannot read file: {}", e))?;
+    if metadata.len() >= 1024 * 1024 * 1024 {
+        return Err("Speechmatics Batch SaaS rejects direct uploads of 1 GB or larger. Use a smaller sample for this benchmark phase.".to_string());
+    }
+
+    let mime_type = speechmatics_media_mime_type(&path)?;
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("media")
+        .to_string();
+    let file_bytes = tokio::fs::read(&path)
+        .await
+        .map_err(|e| format!("Failed to read media file: {}", e))?;
+
+    let mut transcription_config = serde_json::json!({
+        "language": request.language.trim(),
+        "operating_point": request.operating_point,
+        "diarization": request.diarization,
+    });
+
+    if !request.enable_punctuation {
+        transcription_config["punctuation_overrides"] = serde_json::json!({
+            "permitted_marks": []
+        });
+    }
+
+    let config = serde_json::json!({
+        "type": "transcription",
+        "transcription_config": transcription_config
+    });
+
+    let part = reqwest::multipart::Part::bytes(file_bytes)
+        .file_name(file_name)
+        .mime_str(mime_type)
+        .map_err(|e| format!("Failed to prepare Speechmatics upload: {}", e))?;
+
+    let form = reqwest::multipart::Form::new()
+        .part("data_file", part)
+        .text("config", config.to_string());
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(300))
+        .build()
+        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+
+    let resp = client
+        .post(format!("{}/v2/jobs", base_url))
+        .bearer_auth(api_key)
+        .multipart(form)
+        .send()
+        .await
+        .map_err(|e| format!("Speechmatics upload failed: {}", e))?;
+
+    let status = resp.status();
+    let body_text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read Speechmatics response: {}", e))?;
+
+    if !status.is_success() {
+        return Err(format_api_error("Speechmatics job creation", status, &body_text));
+    }
+
+    let body_json: serde_json::Value = serde_json::from_str(&body_text)
+        .map_err(|_| format!("Speechmatics returned non-JSON response: {}", body_text))?;
+    let job_id = speechmatics_job_id(&body_json)
+        .ok_or_else(|| format!("Speechmatics response did not include a job id: {}", body_text))?;
+
+    Ok(SpeechmaticsJobRef {
+        job_id,
+        region: request.region,
+        status: speechmatics_job_status_value(&body_json),
+        raw_json: serde_json::to_string_pretty(&body_json).unwrap_or(body_text),
+    })
+}
+
+#[tauri::command]
+async fn get_speechmatics_job_status(
+    request: SpeechmaticsJobStatusRequest,
+) -> Result<SpeechmaticsJobStatus, String> {
+    let api_key = clean_api_key(&request.api_key)?;
+    let base_url = speechmatics_base_url(&request.region)?;
+    let url = format!("{}/v2/jobs/{}", base_url, request.job_id);
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+
+    let resp = client
+        .get(&url)
+        .bearer_auth(api_key)
+        .send()
+        .await
+        .map_err(|e| format!("Speechmatics status request failed: {}", e))?;
+
+    let status = resp.status();
+    let body_text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read Speechmatics status: {}", e))?;
+
+    if !status.is_success() {
+        return Err(format_api_error("Speechmatics job status", status, &body_text));
+    }
+
+    let body_json: serde_json::Value = serde_json::from_str(&body_text)
+        .map_err(|_| format!("Speechmatics returned non-JSON status: {}", body_text))?;
+
+    Ok(SpeechmaticsJobStatus {
+        job_id: request.job_id,
+        region: request.region,
+        status: speechmatics_job_status_value(&body_json),
+        duration: speechmatics_job_duration(&body_json),
+        errors: speechmatics_job_errors(&body_json),
+        raw_json: serde_json::to_string_pretty(&body_json).unwrap_or(body_text),
+    })
+}
+
+#[tauri::command]
+async fn fetch_speechmatics_transcript(
+    request: SpeechmaticsJobStatusRequest,
+) -> Result<SpeechmaticsTranscriptResult, String> {
+    let api_key = clean_api_key(&request.api_key)?;
+    let base_url = speechmatics_base_url(&request.region)?;
+    let url = format!("{}/v2/jobs/{}/transcript?format=json-v2", base_url, request.job_id);
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(120))
+        .build()
+        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+
+    let resp = client
+        .get(&url)
+        .bearer_auth(api_key)
+        .send()
+        .await
+        .map_err(|e| format!("Speechmatics transcript request failed: {}", e))?;
+
+    let status = resp.status();
+    let body_text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read Speechmatics transcript: {}", e))?;
+
+    if !status.is_success() {
+        return Err(format_api_error("Speechmatics transcript fetch", status, &body_text));
+    }
+
+    let body_json: serde_json::Value = serde_json::from_str(&body_text)
+        .map_err(|_| format!("Speechmatics returned non-JSON transcript: {}", body_text))?;
+    let (text, transcript, prompt_content, language) =
+        normalize_speechmatics_transcript(&request.job_id, &request.region, &body_json);
+
+    Ok(SpeechmaticsTranscriptResult {
+        provider_id: "speechmatics".to_string(),
+        job_id: request.job_id,
+        region: request.region,
+        language,
+        text,
+        transcript,
+        prompt_content,
+        raw_json: serde_json::to_string_pretty(&body_json).unwrap_or(body_text),
+    })
+}
+
+#[tauri::command]
+async fn get_speechmatics_usage(
+    config: SpeechmaticsProviderConfig,
+) -> Result<SpeechmaticsUsageResult, String> {
+    let api_key = clean_api_key(&config.api_key)?;
+    let base_url = speechmatics_base_url(&config.region)?;
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+
+    let resp = client
+        .get(format!("{}/v2/usage", base_url))
+        .bearer_auth(api_key)
+        .send()
+        .await
+        .map_err(|e| format!("Speechmatics usage request failed: {}", e))?;
+
+    let status = resp.status();
+    let body_text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read Speechmatics usage response: {}", e))?;
+
+    if !status.is_success() {
+        return Err(format_api_error("Speechmatics usage", status, &body_text));
+    }
+
+    let summary = serde_json::from_str::<serde_json::Value>(&body_text)
+        .ok()
+        .and_then(|value| value["summary"].as_array().map(|summary| format!("{} usage rows returned", summary.len())))
+        .unwrap_or_else(|| "Usage response received. Review raw JSON for account-specific fields.".to_string());
+
+    Ok(SpeechmaticsUsageResult {
+        provider_id: "speechmatics".to_string(),
+        region: config.region,
+        raw_json: body_text,
+        summary,
     })
 }
 
@@ -1150,6 +1783,11 @@ pub fn run() {
             probe_video,
             get_hw_accel,
             ai_openai_transcribe,
+            test_speechmatics_connection,
+            start_speechmatics_batch_transcription,
+            get_speechmatics_job_status,
+            fetch_speechmatics_transcript,
+            get_speechmatics_usage,
             export_clip,
             export_all,
             save_project,

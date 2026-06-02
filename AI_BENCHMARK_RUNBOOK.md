@@ -13,6 +13,7 @@ Providers prepared for comparison:
 - Munsit or another Arabic ASR specialist
 - OpenAI transcription or Whisper fallback
 - Mock provider for offline testing
+- Speechmatics Batch Speech-to-Text as the first real Arabic benchmark adapter
 
 ## 1. Select Test Samples
 
@@ -67,6 +68,17 @@ BENCHMARK_PROVIDER=mock
 ```
 
 Provider keys must come only from `.env` or process environment variables. Never commit secrets.
+
+Speechmatics benchmark variables:
+
+```text
+BENCHMARK_PROVIDER=speechmatics
+SPEECHMATICS_API_KEY=
+SPEECHMATICS_REGION=eu1
+BENCHMARK_LANGUAGE=ar
+```
+
+Speechmatics calls use `Authorization: Bearer API_KEY`. Jobs are region-bound: a job created in EU1 must be polled and fetched from EU1.
 
 ## 4. Create a Local Sample Manifest
 
@@ -127,6 +139,15 @@ benchmark/reports/
 
 The runner writes both JSON and Markdown reports. Generated reports can be committed only when they are synthetic/mock and contain no private media text.
 
+To run Speechmatics:
+
+```powershell
+$env:BENCHMARK_PROVIDER="speechmatics"
+npm run ai:benchmark -- benchmark/samples/sample-manifest.example.json
+```
+
+The runner uploads local media to Speechmatics cloud, polls the batch job in the selected region, fetches `json-v2`, writes normalized transcripts under `benchmark/results/private/`, and writes benchmark reports under `benchmark/reports/`.
+
 ## 6. Run Provider Tests
 
 Phase B0 includes a deterministic mock provider and pure scoring utilities. Real providers should later be implemented as adapters that return normalized output:
@@ -144,6 +165,8 @@ Recommended manual procedure for each provider:
 5. Compare transcripts against reference transcripts where available.
 6. Review suggested clips manually and count approved clips.
 7. Fill `AI_BENCHMARK_RESULTS_TEMPLATE.md`.
+
+Speechmatics Phase B2 returns normalized transcript segments with timestamps and speaker labels when diarization is available. WER/CER remain pending until corrected reference transcript scoring is implemented.
 
 ## 7. Compare WER/CER
 

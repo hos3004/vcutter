@@ -921,3 +921,35 @@ AI Lab app pending items:
 - Add benchmark report export from UI.
 - Add human review workflow before any candidate clip can become a real project clip.
 - Keep production export and Telegram workflows unchanged until explicitly approved.
+
+---
+
+## [AI_PROVIDER_BENCHMARK]
+
+Phase B2 adds Speechmatics Batch Speech-to-Text as the first real Arabic benchmark provider. This is AI Lab and benchmark runner integration only.
+
+Speechmatics defaults:
+
+- Region: EU1 (`https://eu1.asr.api.speechmatics.com`)
+- Other selectable SaaS regions: US1 and AU1
+- Language: `ar`
+- Output: `json-v2`
+- Operating point: `enhanced`
+- Diarization: `speaker`
+
+Jobs are region-bound: creation, polling, transcript fetch, and usage checks must use the same selected base URL.
+
+## [AI_ANALYSIS_LAB]
+
+Speechmatics is available in the `AI Lab` tab beside the OpenAI smoke test. The Speechmatics panel can test connection, upload one local audio/video file, poll a batch job, fetch the transcript, show timestamps/speakers, and preview normalized JSON.
+
+No Speechmatics output creates production clips. Export, Telegram, Process All, and manual editing are untouched.
+
+## [ORPHANS & PENDING]
+
+Speechmatics Phase B2 limits:
+
+- WER/CER scoring is still pending corrected transcript comparison.
+- Clip candidate generation is not part of the Speechmatics adapter.
+- Usage response shape may vary by account and should be reviewed from raw JSON.
+- Production-quality audio extraction/compression is documented for a future phase, not implemented here.

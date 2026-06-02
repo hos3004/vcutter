@@ -35,6 +35,25 @@ Use approved test content only. Do not use private client material with cloud pr
    - NeuralSpace only if service availability is confirmed despite its shutdown notice.
 4. Local/Whisper fallback.
 5. Mock Provider.
+6. Speechmatics Batch Speech-to-Text.
+
+### Speechmatics Batch Speech-to-Text
+
+Status: first real Arabic benchmark adapter in Phase B2.
+
+Implementation notes:
+
+- Authentication uses `Authorization: Bearer API_KEY`.
+- Batch jobs are SaaS-region bound.
+- Supported default regions in AI Lab: EU1, US1, AU1.
+- Default region is EU1.
+- Default language is `ar`.
+- Output is fetched as `json-v2`.
+- Audio/video is uploaded to Speechmatics cloud for processing.
+- Usage endpoint can help estimate processed duration, but pricing/free minutes must be verified from the user account.
+- Future production path should extract and compress audio locally with FFmpeg before upload.
+
+Azure remains optional for video insights. OpenAI remains available as a fallback and smoke-test provider.
 
 ## Benchmark Inputs
 
