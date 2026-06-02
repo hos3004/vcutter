@@ -72,7 +72,7 @@ export interface TelegramQueueItem {
   createdAt: string;
 }
 
-export type View = "welcome" | "editor" | "export" | "telegram";
+export type View = "welcome" | "editor" | "export" | "telegram" | "aiLab";
 
 export interface ExportStatus {
   clipId: string;

@@ -11,6 +11,8 @@ benchmark/samples/videos/
 benchmark/samples/private/
 benchmark/results/private/
 benchmark/.runner-build/
+benchmark/reports/mock-benchmark-*.json
+benchmark/reports/mock-benchmark-*.md
 
 # Build output
 dist/

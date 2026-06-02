@@ -448,6 +448,14 @@ select.text-input {
   cursor: pointer;
 }
 
+textarea.text-input {
+  height: auto;
+  min-height: 96px;
+  padding: var(--space-3);
+  line-height: 1.5;
+  resize: vertical;
+}
+
 .field-group {
   display: flex;
   flex-direction: column;
@@ -1678,3 +1686,131 @@ select.text-input {
 .gap-2 { gap: var(--space-2); }
 .gap-3 { gap: var(--space-3); }
 .gap-4 { gap: var(--space-4); }
+
+/* =========================================================
+   AI Lab
+   ========================================================= */
+
+.ai-lab-view {
+  padding: var(--space-5);
+  background-color: var(--bg-app);
+}
+
+.ai-lab-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.ai-lab-header h1 {
+  font-size: var(--fs-2xl);
+  font-weight: 650;
+  line-height: 1.2;
+  margin-bottom: var(--space-1);
+}
+
+.ai-lab-header p {
+  color: var(--text-secondary);
+  font-size: var(--fs-base);
+}
+
+.ai-lab-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--success-soft);
+  color: var(--success);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ai-lab-grid {
+  display: grid;
+  grid-template-columns: minmax(360px, 520px) minmax(300px, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.ai-lab-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ai-lab-textarea {
+  min-height: 88px;
+}
+
+.ai-lab-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-left: var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--fs-base);
+}
+
+.ai-lab-error {
+  margin-top: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-md);
+  background-color: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  user-select: text;
+}
+
+.ai-lab-result {
+  margin-top: var(--space-4);
+}
+
+.ai-lab-result-header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.ai-lab-output {
+  width: 100%;
+  min-height: 240px;
+  direction: rtl;
+  text-align: right;
+  user-select: text;
+}
+
+.ai-lab-raw {
+  margin-top: var(--space-3);
+  color: var(--text-secondary);
+}
+
+.ai-lab-raw summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.ai-lab-raw pre {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-muted);
+  border-radius: var(--radius-md);
+  background-color: #f8fafc;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+@media (max-width: 900px) {
+  .ai-lab-grid {
+    grid-template-columns: 1fr;
+  }
+}

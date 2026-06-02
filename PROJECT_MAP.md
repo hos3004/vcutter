@@ -899,3 +899,25 @@ AI milestone addendum:
 | # | Milestone | Status |
 |---|---|---|
 | 14 | AI Benchmark Runner Phase B1 | Complete |
+
+---
+
+## [AI_ANALYSIS_LAB]
+
+AI Lab app build addendum:
+
+- `VCutter AI Lab` is a separate test build with product identifier `com.vcutter.ailab`.
+- The `AI Lab` tab can run a real OpenAI speech-to-text transcription test.
+- API keys are entered by the user and used in memory for one request.
+- API keys are not saved to project storage, benchmark reports, or source files.
+- The upload limit is capped at 25 MB for this test path.
+
+## [ORPHANS & PENDING]
+
+AI Lab app pending items:
+
+- Add Azure AI Video Indexer adapter.
+- Add Arabic ASR vendor adapter.
+- Add benchmark report export from UI.
+- Add human review workflow before any candidate clip can become a real project clip.
+- Keep production export and Telegram workflows unchanged until explicitly approved.

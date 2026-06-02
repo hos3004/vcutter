@@ -1,5 +1,5 @@
 use std::io::BufRead;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
 
@@ -8,6 +8,8 @@ use std::os::windows::process::CommandExt;
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+const OPENAI_AUDIO_UPLOAD_LIMIT: u64 = 25 * 1024 * 1024;
 
 fn ffmpeg_cmd() -> Command {
     let mut cmd = Command::new("ffmpeg");
@@ -103,6 +105,29 @@ pub struct HwAccelInfo {
     pub available: String,
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenAITranscriptionRequest {
+    pub api_key: String,
+    pub file_path: String,
+    pub model: String,
+    pub language: String,
+    pub prompt: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenAITranscriptionResult {
+    pub provider_id: String,
+    pub model: String,
+    pub file_path: String,
+    pub file_name: String,
+    pub file_size: u64,
+    pub language: String,
+    pub text: String,
+    pub raw_json: String,
+}
+
 struct AppState {
     hw_accel: Mutex<String>,
 }
@@ -171,6 +196,22 @@ fn summarize_stderr(stderr: &[u8]) -> String {
             .collect()
     } else {
         trimmed.to_string()
+    }
+}
+
+fn media_mime_type(path: &Path) -> Result<&'static str, String> {
+    match path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(|extension| extension.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("mp3") | Some("mpeg") | Some("mpga") => Ok("audio/mpeg"),
+        Some("mp4") => Ok("video/mp4"),
+        Some("m4a") => Ok("audio/mp4"),
+        Some("wav") => Ok("audio/wav"),
+        Some("webm") => Ok("audio/webm"),
+        _ => Err("Unsupported file type. Use mp3, mp4, mpeg, mpga, m4a, wav, or webm.".to_string()),
     }
 }
 
@@ -279,6 +320,110 @@ async fn get_hw_accel(state: State<'_, AppState>) -> Result<HwAccelInfo, String>
     let hw = state.hw_accel.lock().map_err(|e| e.to_string())?;
     Ok(HwAccelInfo {
         available: hw.clone(),
+    })
+}
+
+#[tauri::command]
+async fn ai_openai_transcribe(
+    request: OpenAITranscriptionRequest,
+) -> Result<OpenAITranscriptionResult, String> {
+    if request.api_key.trim().is_empty() {
+        return Err("OpenAI API key is required.".to_string());
+    }
+
+    if request.file_path.trim().is_empty() {
+        return Err("Select a media file first.".to_string());
+    }
+
+    let path = PathBuf::from(&request.file_path);
+    if !path.exists() {
+        return Err(format!("File not found: {}", request.file_path));
+    }
+
+    let metadata = std::fs::metadata(&path).map_err(|e| format!("Cannot read file: {}", e))?;
+    let file_size = metadata.len();
+    if file_size > OPENAI_AUDIO_UPLOAD_LIMIT {
+        return Err(format!(
+            "File is too large for this OpenAI transcription test ({} MB). Maximum is 25 MB.",
+            file_size / (1024 * 1024)
+        ));
+    }
+
+    let mime_type = media_mime_type(&path)?;
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("media")
+        .to_string();
+
+    let file_bytes = tokio::fs::read(&path)
+        .await
+        .map_err(|e| format!("Failed to read media file: {}", e))?;
+
+    let part = reqwest::multipart::Part::bytes(file_bytes)
+        .file_name(file_name.clone())
+        .mime_str(mime_type)
+        .map_err(|e| format!("Failed to prepare media upload: {}", e))?;
+
+    let mut form = reqwest::multipart::Form::new()
+        .part("file", part)
+        .text("model", request.model.clone())
+        .text("response_format", "json");
+
+    if !request.language.trim().is_empty() {
+        form = form.text("language", request.language.trim().to_string());
+    }
+
+    if !request.prompt.trim().is_empty() {
+        form = form.text("prompt", request.prompt.trim().to_string());
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(180))
+        .build()
+        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+
+    let resp = client
+        .post("https://api.openai.com/v1/audio/transcriptions")
+        .bearer_auth(request.api_key.trim())
+        .multipart(form)
+        .send()
+        .await
+        .map_err(|e| format!("OpenAI request failed: {}", e))?;
+
+    let status = resp.status();
+    let body_text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read OpenAI response: {}", e))?;
+
+    let body_json: serde_json::Value = serde_json::from_str(&body_text)
+        .map_err(|_| format!("OpenAI returned a non-JSON response: {}", body_text))?;
+
+    if !status.is_success() {
+        let message = body_json["error"]["message"]
+            .as_str()
+            .unwrap_or("Unknown OpenAI API error");
+        return Err(format!("OpenAI API error: {}", message));
+    }
+
+    let text = body_json["text"].as_str().unwrap_or("").to_string();
+    if text.trim().is_empty() {
+        return Err("OpenAI response did not include transcript text.".to_string());
+    }
+
+    let raw_json = serde_json::to_string_pretty(&body_json)
+        .map_err(|e| format!("Failed to format OpenAI response: {}", e))?;
+
+    Ok(OpenAITranscriptionResult {
+        provider_id: "openai".to_string(),
+        model: request.model,
+        file_path: request.file_path,
+        file_name,
+        file_size,
+        language: request.language,
+        text,
+        raw_json,
     })
 }
 
@@ -1004,6 +1149,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             probe_video,
             get_hw_accel,
+            ai_openai_transcribe,
             export_clip,
             export_all,
             save_project,

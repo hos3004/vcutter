@@ -6,6 +6,7 @@ import WelcomeView from "./views/WelcomeView";
 import ClipEditorView from "./views/ClipEditorView";
 import ExportView from "./views/ExportView";
 import TelegramView from "./views/TelegramView";
+import AILabView from "./views/AILabView";
 
 function AppContent() {
   const [currentView, setCurrentView] = useState<View>("welcome");
@@ -26,7 +27,7 @@ function AppContent() {
     <div className="app-layout">
       <header className="app-header">
         <div className="app-header-content">
-          <span className="app-title">VCutter</span>
+          <span className="app-title">VCutter AI Lab</span>
           {batchState.isRunning && (
             <span className="batch-indicator">Batch: {batchState.completedClips}/{batchState.totalClips}</span>
           )}
@@ -58,6 +59,12 @@ function AppContent() {
           >
             Telegram{missedItems.length > 0 ? ` (${missedItems.length})` : ""}
           </button>
+          <button
+            className={currentView === "aiLab" ? "active" : ""}
+            onClick={() => setCurrentView("aiLab")}
+          >
+            AI Lab
+          </button>
         </nav>
       </header>
       <main className="app-main">
@@ -69,6 +76,7 @@ function AppContent() {
           <ExportView onExportComplete={handleExportComplete} />
         )}
         {currentView === "telegram" && <TelegramView />}
+        {currentView === "aiLab" && <AILabView />}
       </main>
     </div>
   );
