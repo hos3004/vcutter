@@ -285,8 +285,8 @@ function SpeechmaticsPanel() {
             <div className="ai-lab-status-box">
               <strong>{jobStatus.status}</strong>
               <span>{jobStatus.jobId}</span>
-              {jobStatus.duration !== undefined && <span>{jobStatus.duration.toFixed(2)} seconds reported</span>}
-              {jobStatus.errors.map((item) => (
+              {typeof jobStatus.duration === "number" && <span>{jobStatus.duration.toFixed(2)} seconds reported</span>}
+              {(Array.isArray(jobStatus.errors) ? jobStatus.errors : []).map((item) => (
                 <span key={item} className="ai-lab-error-line">{item}</span>
               ))}
             </div>

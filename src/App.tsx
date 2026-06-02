@@ -7,6 +7,7 @@ import ClipEditorView from "./views/ClipEditorView";
 import ExportView from "./views/ExportView";
 import TelegramView from "./views/TelegramView";
 import AILabView from "./views/AILabView";
+import AppErrorBoundary from "./components/AppErrorBoundary";
 
 function AppContent() {
   const [currentView, setCurrentView] = useState<View>("welcome");
@@ -84,10 +85,12 @@ function AppContent() {
 
 export default function App() {
   return (
-    <ProjectProvider>
-      <TelegramProvider>
-        <AppContent />
-      </TelegramProvider>
-    </ProjectProvider>
+    <AppErrorBoundary>
+      <ProjectProvider>
+        <TelegramProvider>
+          <AppContent />
+        </TelegramProvider>
+      </ProjectProvider>
+    </AppErrorBoundary>
   );
 }
