@@ -953,3 +953,30 @@ Speechmatics Phase B2 limits:
 - Clip candidate generation is not part of the Speechmatics adapter.
 - Usage response shape may vary by account and should be reviewed from raw JSON.
 - Production-quality audio extraction/compression is documented for a future phase, not implemented here.
+
+---
+
+## [AUTOMATION_SQLITE_SCHEMA]
+
+Phase C0 adds the SQLite schema foundation for future full automation. Runtime SQLite initialization is deferred to avoid antivirus false positives from native SQLite build artifacts. The committed schema file is `database/automation_schema_v1.sql`.
+
+Core tables:
+
+- `program_profiles`
+- `program_sections`
+- `training_episodes`
+- `training_clips`
+- `source_videos`
+- `automation_jobs`
+- `provider_runs`
+- `transcripts`
+- `transcript_segments`
+- `clip_candidates`
+- `render_jobs`
+- `telegram_schedules`
+- `telegram_publications`
+- `automation_logs`
+
+AI Lab now includes an `Automation SQLite Schema` panel that previews the schema and table purposes.
+
+This phase does not start folder watching, does not initialize a runtime database, does not run automatic clipping, and does not publish to Telegram. It only creates the schema foundation for the future automation flow.

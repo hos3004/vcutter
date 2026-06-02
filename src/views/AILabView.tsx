@@ -15,6 +15,10 @@ import {
   type SpeechmaticsTranscriptResult,
   type SpeechmaticsUsageResult,
 } from "../commands/aiLab";
+import {
+  getAutomationSchemaPreview,
+  type AutomationDatabaseStatus,
+} from "../commands/automationDb";
 
 const OPENAI_EXTENSIONS = ["mp3", "mp4", "mpeg", "mpga", "m4a", "wav", "webm"];
 const SPEECHMATICS_EXTENSIONS = ["wav", "mp3", "aac", "ogg", "mpeg", "amr", "m4a", "mp4", "flac"];
@@ -50,7 +54,56 @@ export default function AILabView() {
       </section>
 
       {provider === "speechmatics" ? <SpeechmaticsPanel /> : <OpenAIPanel />}
+      <AutomationDatabasePanel />
     </div>
+  );
+}
+
+function AutomationDatabasePanel() {
+  const [status, setStatus] = useState<AutomationDatabaseStatus | null>(getAutomationSchemaPreview());
+
+  return (
+    <section className="card ai-lab-result">
+      <div className="ai-lab-result-header">
+        <div>
+          <h2 className="card-title">Automation SQLite Schema</h2>
+          <p className="card-description">
+            Schema foundation for program profiles, training examples, transcripts, clip candidates, and backup-channel scheduling.
+          </p>
+        </div>
+        {status && <span className="ai-lab-badge">schema v{status.schemaVersion}</span>}
+      </div>
+
+      <div className="ai-lab-button-row">
+        <button className="btn btn-primary" onClick={() => setStatus(getAutomationSchemaPreview())}>
+          Show schema
+        </button>
+        <button className="btn btn-secondary" onClick={() => setStatus(null)}>
+          Hide schema
+        </button>
+      </div>
+
+      <div className="ai-lab-error">
+        Runtime SQLite initialization is deferred to avoid antivirus false positives from native SQLite build scripts.
+      </div>
+
+      {status && (
+        <div className="ai-db-status">
+          <div>
+            <strong>{status.initialized ? "Initialized" : "Schema preview only"}</strong>
+            <span>{status.databasePath}</span>
+          </div>
+          <div className="ai-db-table-grid">
+            {status.tables.map((table) => (
+              <div className="ai-db-table" key={table.name}>
+                <span>{table.name}</span>
+                <strong>{table.purpose}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

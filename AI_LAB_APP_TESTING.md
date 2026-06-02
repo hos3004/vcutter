@@ -66,6 +66,15 @@ Speechmatics jobs are region-bound. If a job is created in EU1, status and trans
 - No Telegram automation.
 - No benchmark decision matrix integration from the UI yet.
 
+## Automation Database Test
+
+1. Open `VCutter AI Lab`.
+2. Go to `AI Lab`.
+3. Scroll to `Automation SQLite Schema`.
+4. Confirm schema version and table names appear.
+
+This previews the future automation schema only. Runtime SQLite initialization is deferred to avoid antivirus false positives from native SQLite build scripts. It does not watch folders, cut clips, or publish to Telegram.
+
 ## Source
 
 This test uses OpenAI's audio transcription endpoint:
