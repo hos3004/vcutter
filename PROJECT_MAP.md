@@ -680,3 +680,87 @@ See [DEPLOY.md](./DEPLOY.md) for complete deployment instructions covering:
 - Build instructions for Windows and macOS
 - Code signing notes
 - CI/CD considerations
+
+---
+
+## [AI_ANALYSIS_LAB]
+
+Phase A is a research and architecture layer only. VCutter does not call any AI provider in production, does not store API keys, and does not change the manual import/edit/export/Telegram workflow.
+
+Primary documents:
+
+| File | Purpose |
+|---|---|
+| `AI_ANALYSIS_LAB_PHASE_A.md` | Provider research, architecture recommendation, privacy notes, and Phase B recommendation |
+| `AI_PROVIDER_BENCHMARK.md` | Controlled benchmark plan for Arabic/Egyptian video analysis providers |
+| `AI_PROVIDER_INTERFACE.md` | Provider-agnostic analyzer contract and normalized result model |
+| `AI_CLIP_SELECTION_SCHEMA.md` | Strict JSON schema and validation rules for AI-generated clip candidates |
+| `src/ai/types.ts` | Type-only definitions kept isolated from the running application |
+
+## [AI_PROVIDER_BENCHMARK]
+
+The benchmark is designed for 5-10 representative Arabic/Egyptian clips and compares providers across:
+
+- Transcript quality using WER/CER and manual Arabic review
+- Timestamp drift at segment, word, scene, and shot level
+- Speaker diarization consistency
+- Egyptian dialect and mixed Arabic-English handling
+- Clip candidate quality, evidence grounding, and review usefulness
+- Processing time, pricing model, privacy posture, and integration complexity
+
+The current shortlist is Azure AI Video Indexer, Azure AI Content Understanding, Arabic-first ASR vendors, Deepgram Arabic, OpenAI transcription, and local Whisper-family models as a privacy-oriented fallback.
+
+## [PROVIDER_INTERFACE]
+
+The provider interface is intentionally normalized around VCutter concepts instead of provider-specific payloads:
+
+- `AnalyzeMediaRequest` carries media reference, language hint, required features, and explicit upload permission.
+- `AIAnalysisJob` tracks status, progress, cost estimate, provider metadata, and normalized outputs.
+- `TranscriptSegment`, `VideoScene`, `VideoShot`, and `KeyframeReference` describe provider outputs without leaking raw API shapes into the app.
+- `ClipCandidate` represents suggested clips that must pass schema validation and human review before use.
+
+This keeps future Azure, Arabic ASR, Deepgram, OpenAI, or local providers replaceable behind one adapter boundary.
+
+## [TRANSCRIPT_FIRST_PIPELINE]
+
+Recommended Phase B architecture is transcript-first:
+
+1. Analyze media with a provider adapter and normalize transcript plus timing.
+2. Run schema-constrained clip selection against transcript evidence.
+3. Validate clip windows against the source duration and overlap rules.
+4. Create draft clip candidates only after user approval.
+5. Keep existing manual editing and export controls as the source of truth.
+
+This avoids uncontrolled automatic publishing and keeps the user in charge of final clips.
+
+## [AI_CLIP_SELECTION]
+
+AI clip selection must produce strict structured JSON with:
+
+- Source video ID, start/end milliseconds, title, caption, reason, confidence, and evidence spans
+- Optional publish fields that default to disabled
+- Evidence tied to transcript or scene/keyframe references
+- Validation for duration bounds, ordering, overlap, caption grounding, and confidence range
+
+Invalid candidates are rejected before they can appear in the editor.
+
+## [HUMAN_REVIEW_GATE]
+
+AI output is never considered production-ready by itself. The review gate requires the user to approve every suggested clip before it can become a normal VCutter clip. Publishing remains disabled by default for all AI-created candidates.
+
+## [ORPHANS & PENDING]
+
+AI Phase A complete:
+
+- No production AI integration exists yet.
+- No provider credentials are configured or stored.
+- No network AI calls are made by VCutter.
+- `src/ai/types.ts` is intentionally unused until a later implementation milestone.
+
+Pending for a future approved phase:
+
+- Build a local benchmark runner or harness.
+- Add provider adapters behind the documented interface.
+- Add secure credential storage and provider consent UX.
+- Add review UI for AI clip candidates.
+- Run paid/trial account checks for Azure trial/API availability and exact pricing in the target tenant.
