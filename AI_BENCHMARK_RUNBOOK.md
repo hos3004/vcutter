@@ -68,7 +68,66 @@ BENCHMARK_PROVIDER=mock
 
 Provider keys must come only from `.env` or process environment variables. Never commit secrets.
 
-## 4. Run Provider Tests
+## 4. Create a Local Sample Manifest
+
+Phase B1 adds a local sample pack structure:
+
+```text
+benchmark/
+  samples/
+    README.md
+    sample-manifest.example.json
+  results/
+    .gitkeep
+  reports/
+    .gitkeep
+```
+
+Create your own manifest by copying `benchmark/samples/sample-manifest.example.json`.
+
+Each sample entry contains metadata only:
+
+- `id`
+- `name`
+- `localVideoPath`
+- `durationSeconds`
+- `dialect`
+- `contentType`
+- `audioQuality`
+- `hasReferenceTranscript`
+- `referenceTranscriptPath`
+- `notes`
+
+`localVideoPath` points to a local video file. Real videos must not be committed. Use ignored folders such as `benchmark/samples/videos/` or `benchmark/samples/private/`.
+
+Allowed content type examples:
+
+- `presenter_only`
+- `guest_interview`
+- `religious_terms`
+- `noisy_audio`
+- `overlapping_speech`
+- `intro_outro`
+
+## 5. Run the Mock Benchmark
+
+Phase B1 includes a local mock-only runner. It validates the benchmark workflow without reading video files, calling real providers, uploading media, or requiring API keys.
+
+Run:
+
+```bash
+npm run ai:benchmark -- benchmark/samples/sample-manifest.example.json
+```
+
+Reports are written to:
+
+```text
+benchmark/reports/
+```
+
+The runner writes both JSON and Markdown reports. Generated reports can be committed only when they are synthetic/mock and contain no private media text.
+
+## 6. Run Provider Tests
 
 Phase B0 includes a deterministic mock provider and pure scoring utilities. Real providers should later be implemented as adapters that return normalized output:
 
@@ -86,7 +145,7 @@ Recommended manual procedure for each provider:
 6. Review suggested clips manually and count approved clips.
 7. Fill `AI_BENCHMARK_RESULTS_TEMPLATE.md`.
 
-## 5. Compare WER/CER
+## 7. Compare WER/CER
 
 Word Error Rate measures word-level transcript errors:
 
@@ -102,7 +161,7 @@ CER = (substitutions + insertions + deletions) / reference character count
 
 For Arabic, normalize obvious punctuation and spacing before comparison. Keep raw provider text available for audit.
 
-## 6. Score Timestamp Accuracy
+## 8. Score Timestamp Accuracy
 
 For each segment with reference timing, calculate absolute drift:
 
@@ -118,7 +177,7 @@ Suggested scoring:
 - 25-49: average drift below 2000 ms
 - 0-24: average drift above 2000 ms
 
-## 7. Score Clip Candidate Usefulness
+## 9. Score Clip Candidate Usefulness
 
 Have a human reviewer approve or reject generated clip candidates. Approval rate is:
 
@@ -134,7 +193,7 @@ Also record:
 - Whether the clip has a real hook
 - Whether the segment is safe to publish
 
-## 8. Record Cost and Latency
+## 10. Record Cost and Latency
 
 For each provider and sample record:
 
@@ -144,7 +203,7 @@ For each provider and sample record:
 - Any minimum charge, free quota, or preview limitation
 - Upload time separately when possible
 
-## 9. Decision Matrix
+## 11. Decision Matrix
 
 Use a 0-100 score. Suggested weights:
 
@@ -161,7 +220,7 @@ Use a 0-100 score. Suggested weights:
 
 Weights are configurable per benchmark round, but must sum to 100.
 
-## 10. Pick a Winner
+## 12. Pick a Winner
 
 Choose the provider with the best weighted score only if:
 

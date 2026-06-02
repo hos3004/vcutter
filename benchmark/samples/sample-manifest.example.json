@@ -1,0 +1,64 @@
+{
+  "samples": [
+    {
+      "id": "sample-egyptian-presenter-clean",
+      "name": "Egyptian presenter clean speech",
+      "localVideoPath": "benchmark/samples/videos/egyptian_presenter_clean_001.mp4",
+      "durationSeconds": 420,
+      "dialect": "Egyptian Arabic",
+      "contentType": "presenter_only",
+      "audioQuality": "clean",
+      "hasReferenceTranscript": true,
+      "referenceTranscriptPath": "benchmark/samples/private/egyptian_presenter_clean_001.reference.json",
+      "notes": "Presenter-only speech with minimal background noise."
+    },
+    {
+      "id": "sample-interview-overlap-noise",
+      "name": "Egyptian interview with overlap",
+      "localVideoPath": "benchmark/samples/videos/interview_overlap_medium_noise_002.mp4",
+      "durationSeconds": 540,
+      "dialect": "Egyptian Arabic",
+      "contentType": "guest_interview",
+      "audioQuality": "medium",
+      "hasReferenceTranscript": false,
+      "referenceTranscriptPath": "",
+      "notes": "Guest interview with occasional overlapping speech."
+    },
+    {
+      "id": "sample-religious-terms-intro-outro",
+      "name": "Religious terms with intro and outro",
+      "localVideoPath": "benchmark/samples/videos/religious_terms_intro_outro_003.mp4",
+      "durationSeconds": 360,
+      "dialect": "Egyptian Arabic",
+      "contentType": "religious_terms",
+      "audioQuality": "mixed",
+      "hasReferenceTranscript": false,
+      "referenceTranscriptPath": "",
+      "notes": "Specialized vocabulary with short intro and outro sections."
+    },
+    {
+      "id": "sample-noisy-audio",
+      "name": "Noisy phone-recorded speech",
+      "localVideoPath": "benchmark/samples/videos/noisy_phone_recorded_004.mp4",
+      "durationSeconds": 300,
+      "dialect": "Egyptian Arabic",
+      "contentType": "noisy_audio",
+      "audioQuality": "noisy",
+      "hasReferenceTranscript": false,
+      "referenceTranscriptPath": "",
+      "notes": "Low-quality audio sample for provider robustness checks."
+    },
+    {
+      "id": "sample-overlapping-speech",
+      "name": "Overlapping speaker exchange",
+      "localVideoPath": "benchmark/samples/videos/overlapping_speech_005.mp4",
+      "durationSeconds": 480,
+      "dialect": "Egyptian Arabic",
+      "contentType": "overlapping_speech",
+      "audioQuality": "medium",
+      "hasReferenceTranscript": true,
+      "referenceTranscriptPath": "benchmark/samples/private/overlapping_speech_005.reference.json",
+      "notes": "Two speakers with several overlap moments."
+    }
+  ]
+}

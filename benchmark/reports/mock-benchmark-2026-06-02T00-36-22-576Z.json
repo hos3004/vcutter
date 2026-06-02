@@ -1,0 +1,350 @@
+{
+  "runId": "mock-benchmark-2026-06-02T00-36-22-576Z",
+  "timestamp": "2026-06-02T00:36:22.577Z",
+  "providerId": "mock",
+  "providerName": "Deterministic Mock Provider",
+  "manifestPath": "benchmark/samples/sample-manifest.example.json",
+  "samplesTested": 5,
+  "transcriptScore": 71.8,
+  "timestampScore": 38.4,
+  "clipUsefulnessScore": 40,
+  "estimatedCostPerHour": 0,
+  "weightedFinalScore": 66.05,
+  "weights": {
+    "transcriptAccuracy": 30,
+    "timestampAccuracy": 15,
+    "clipUsefulness": 25,
+    "cost": 10,
+    "latency": 5,
+    "integrationDifficulty": 5,
+    "privacy": 5,
+    "fileSizeSupport": 5
+  },
+  "samples": [
+    {
+      "sampleId": "sample-egyptian-presenter-clean",
+      "sampleName": "Egyptian presenter clean speech",
+      "durationSeconds": 420,
+      "dialect": "Egyptian Arabic",
+      "contentType": "presenter_only",
+      "audioQuality": "clean",
+      "providerId": "mock",
+      "providerName": "Deterministic Mock Provider",
+      "languageSetting": "ar-EG",
+      "processingTimeMs": 3500,
+      "estimatedCostUsd": 0,
+      "estimatedCostPerHour": 0,
+      "transcriptScore": 82,
+      "timestampScore": 96,
+      "clipUsefulnessScore": 100,
+      "wer": 0.18,
+      "cer": 0.09,
+      "averageTimestampDriftMs": 320,
+      "diarizationScore": 90,
+      "generatedClipCount": 1,
+      "humanApprovedClipCount": 1,
+      "approvalRate": 100,
+      "transcript": [
+        {
+          "id": "mock-transcript-1",
+          "sourceVideoId": "sample-egyptian-presenter-clean",
+          "startMs": 12000,
+          "endMs": 26000,
+          "text": "النهاردة هنتكلم عن أهم نقطة في الموضوع وازاي نفهمها ببساطة",
+          "language": "ar-EG",
+          "confidence": 0.92,
+          "speakerId": "speaker_1"
+        },
+        {
+          "id": "mock-transcript-2",
+          "sourceVideoId": "sample-egyptian-presenter-clean",
+          "startMs": 26000,
+          "endMs": 48000,
+          "text": "المثال ده بيوضح ليه اختيار المقطع الصح أهم من طول الفيديو",
+          "language": "ar-EG",
+          "confidence": 0.9,
+          "speakerId": "speaker_1"
+        }
+      ],
+      "clipCandidates": [
+        {
+          "sourceVideoId": "sample-egyptian-presenter-clean",
+          "startMs": 12000,
+          "endMs": 48000,
+          "title": "اختيار المقطع الصح",
+          "caption": "المقطع الصح أهم من طول الفيديو.",
+          "reason": "Clear hook with a concise explanation and grounded transcript evidence.",
+          "confidence": 0.86,
+          "evidence": [
+            {
+              "type": "transcript",
+              "startMs": 26000,
+              "endMs": 48000,
+              "text": "اختيار المقطع الصح أهم من طول الفيديو",
+              "source": "mock-transcript-2"
+            }
+          ],
+          "publishEnabled": false,
+          "scheduledAt": null
+        }
+      ],
+      "notes": "Deterministic mock result. No media was opened or uploaded."
+    },
+    {
+      "sampleId": "sample-interview-overlap-noise",
+      "sampleName": "Egyptian interview with overlap",
+      "durationSeconds": 540,
+      "dialect": "Egyptian Arabic",
+      "contentType": "guest_interview",
+      "audioQuality": "medium",
+      "providerId": "mock",
+      "providerName": "Deterministic Mock Provider",
+      "languageSetting": "ar-EG",
+      "processingTimeMs": 4500,
+      "estimatedCostUsd": 0,
+      "estimatedCostPerHour": 0,
+      "transcriptScore": 65,
+      "timestampScore": 0,
+      "clipUsefulnessScore": 0,
+      "wer": null,
+      "cer": null,
+      "averageTimestampDriftMs": null,
+      "diarizationScore": 75,
+      "generatedClipCount": 1,
+      "humanApprovedClipCount": 0,
+      "approvalRate": 0,
+      "transcript": [
+        {
+          "id": "mock-transcript-3",
+          "sourceVideoId": "sample-interview-overlap-noise",
+          "startMs": 18000,
+          "endMs": 36000,
+          "text": "السؤال هنا مهم لأن الإجابة بتفرق حسب السياق",
+          "language": "ar-EG",
+          "confidence": 0.78,
+          "speakerId": "speaker_1"
+        },
+        {
+          "id": "mock-transcript-4",
+          "sourceVideoId": "sample-interview-overlap-noise",
+          "startMs": 36000,
+          "endMs": 62000,
+          "text": "بالضبط وده اللي خلاني أغير رأيي بعد التجربة",
+          "language": "ar-EG",
+          "confidence": 0.74,
+          "speakerId": "speaker_2"
+        }
+      ],
+      "clipCandidates": [
+        {
+          "sourceVideoId": "sample-interview-overlap-noise",
+          "startMs": 18000,
+          "endMs": 62000,
+          "title": "الإجابة حسب السياق",
+          "caption": "ليه السياق ممكن يغير الإجابة؟",
+          "reason": "Two-speaker exchange with a clear question-answer structure.",
+          "confidence": 0.72,
+          "evidence": [
+            {
+              "type": "transcript",
+              "startMs": 18000,
+              "endMs": 36000,
+              "text": "الإجابة بتفرق حسب السياق",
+              "source": "mock-transcript-3"
+            }
+          ],
+          "publishEnabled": false,
+          "scheduledAt": null
+        }
+      ],
+      "notes": "Deterministic mock result. No media was opened or uploaded."
+    },
+    {
+      "sampleId": "sample-religious-terms-intro-outro",
+      "sampleName": "Religious terms with intro and outro",
+      "durationSeconds": 360,
+      "dialect": "Egyptian Arabic",
+      "contentType": "religious_terms",
+      "audioQuality": "mixed",
+      "providerId": "mock",
+      "providerName": "Deterministic Mock Provider",
+      "languageSetting": "ar-EG",
+      "processingTimeMs": 3000,
+      "estimatedCostUsd": 0,
+      "estimatedCostPerHour": 0,
+      "transcriptScore": 65,
+      "timestampScore": 0,
+      "clipUsefulnessScore": 0,
+      "wer": null,
+      "cer": null,
+      "averageTimestampDriftMs": null,
+      "diarizationScore": 90,
+      "generatedClipCount": 1,
+      "humanApprovedClipCount": 0,
+      "approvalRate": 0,
+      "transcript": [
+        {
+          "id": "sample-religious-terms-intro-outro-mock-transcript-1",
+          "sourceVideoId": "sample-religious-terms-intro-outro",
+          "startMs": 10000,
+          "endMs": 30000,
+          "text": "مقطع تجريبي ثابت لاختبار مسار القياس فقط",
+          "language": "ar-EG",
+          "confidence": 0.75,
+          "speakerId": "speaker_1"
+        }
+      ],
+      "clipCandidates": [
+        {
+          "sourceVideoId": "sample-religious-terms-intro-outro",
+          "startMs": 10000,
+          "endMs": 30000,
+          "title": "مقطع تجريبي",
+          "caption": "اختبار مسار القياس فقط.",
+          "reason": "Fallback deterministic mock candidate for manifest samples.",
+          "confidence": 0.7,
+          "evidence": [
+            {
+              "type": "transcript",
+              "startMs": 10000,
+              "endMs": 30000,
+              "text": "اختبار مسار القياس",
+              "source": "sample-religious-terms-intro-outro-mock-transcript-1"
+            }
+          ],
+          "publishEnabled": false,
+          "scheduledAt": null
+        }
+      ],
+      "notes": "Deterministic mock result. No media was opened or uploaded."
+    },
+    {
+      "sampleId": "sample-noisy-audio",
+      "sampleName": "Noisy phone-recorded speech",
+      "durationSeconds": 300,
+      "dialect": "Egyptian Arabic",
+      "contentType": "noisy_audio",
+      "audioQuality": "noisy",
+      "providerId": "mock",
+      "providerName": "Deterministic Mock Provider",
+      "languageSetting": "ar-EG",
+      "processingTimeMs": 2500,
+      "estimatedCostUsd": 0,
+      "estimatedCostPerHour": 0,
+      "transcriptScore": 65,
+      "timestampScore": 0,
+      "clipUsefulnessScore": 0,
+      "wer": null,
+      "cer": null,
+      "averageTimestampDriftMs": null,
+      "diarizationScore": 90,
+      "generatedClipCount": 1,
+      "humanApprovedClipCount": 0,
+      "approvalRate": 0,
+      "transcript": [
+        {
+          "id": "sample-noisy-audio-mock-transcript-1",
+          "sourceVideoId": "sample-noisy-audio",
+          "startMs": 10000,
+          "endMs": 30000,
+          "text": "مقطع تجريبي ثابت لاختبار مسار القياس فقط",
+          "language": "ar-EG",
+          "confidence": 0.75,
+          "speakerId": "speaker_1"
+        }
+      ],
+      "clipCandidates": [
+        {
+          "sourceVideoId": "sample-noisy-audio",
+          "startMs": 10000,
+          "endMs": 30000,
+          "title": "مقطع تجريبي",
+          "caption": "اختبار مسار القياس فقط.",
+          "reason": "Fallback deterministic mock candidate for manifest samples.",
+          "confidence": 0.7,
+          "evidence": [
+            {
+              "type": "transcript",
+              "startMs": 10000,
+              "endMs": 30000,
+              "text": "اختبار مسار القياس",
+              "source": "sample-noisy-audio-mock-transcript-1"
+            }
+          ],
+          "publishEnabled": false,
+          "scheduledAt": null
+        }
+      ],
+      "notes": "Deterministic mock result. No media was opened or uploaded."
+    },
+    {
+      "sampleId": "sample-overlapping-speech",
+      "sampleName": "Overlapping speaker exchange",
+      "durationSeconds": 480,
+      "dialect": "Egyptian Arabic",
+      "contentType": "overlapping_speech",
+      "audioQuality": "medium",
+      "providerId": "mock",
+      "providerName": "Deterministic Mock Provider",
+      "languageSetting": "ar-EG",
+      "processingTimeMs": 4000,
+      "estimatedCostUsd": 0,
+      "estimatedCostPerHour": 0,
+      "transcriptScore": 82,
+      "timestampScore": 96,
+      "clipUsefulnessScore": 100,
+      "wer": 0.18,
+      "cer": 0.09,
+      "averageTimestampDriftMs": 320,
+      "diarizationScore": 75,
+      "generatedClipCount": 1,
+      "humanApprovedClipCount": 1,
+      "approvalRate": 100,
+      "transcript": [
+        {
+          "id": "sample-overlapping-speech-mock-transcript-1",
+          "sourceVideoId": "sample-overlapping-speech",
+          "startMs": 10000,
+          "endMs": 30000,
+          "text": "مقطع تجريبي ثابت لاختبار مسار القياس فقط",
+          "language": "ar-EG",
+          "confidence": 0.75,
+          "speakerId": "speaker_1"
+        }
+      ],
+      "clipCandidates": [
+        {
+          "sourceVideoId": "sample-overlapping-speech",
+          "startMs": 10000,
+          "endMs": 30000,
+          "title": "مقطع تجريبي",
+          "caption": "اختبار مسار القياس فقط.",
+          "reason": "Fallback deterministic mock candidate for manifest samples.",
+          "confidence": 0.7,
+          "evidence": [
+            {
+              "type": "transcript",
+              "startMs": 10000,
+              "endMs": 30000,
+              "text": "اختبار مسار القياس",
+              "source": "sample-overlapping-speech-mock-transcript-1"
+            }
+          ],
+          "publishEnabled": false,
+          "scheduledAt": null
+        }
+      ],
+      "notes": "Deterministic mock result. No media was opened or uploaded."
+    }
+  ],
+  "notes": [
+    "Mock provider only. No real video files are read.",
+    "No API keys, cloud uploads, or network calls are used.",
+    "Use this report to validate benchmark workflow structure before adding real provider adapters."
+  ],
+  "limitations": [
+    "Transcript WER/CER values are deterministic mock values.",
+    "Timestamp drift is simulated for workflow validation.",
+    "Clip approvals are simulated from sample metadata and must not be treated as real quality evidence."
+  ]
+}

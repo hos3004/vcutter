@@ -839,3 +839,63 @@ AI milestone addendum:
 |---|---|---|
 | 12 | AI Provider Benchmark & Analysis Lab Phase A | Complete |
 | 13 | AI Benchmark Kit Phase B0 | Complete |
+
+---
+
+## [AI_ANALYSIS_LAB]
+
+Phase B1 adds a local benchmark runner and sample pack structure. This is still isolated benchmark tooling only. VCutter runtime behavior is unchanged: no AI UI route, no provider upload, no export automation, no Telegram automation, and no Process All changes.
+
+Added Phase B1 files:
+
+| File | Purpose |
+|---|---|
+| `benchmark/samples/README.md` | Sample pack guidance and privacy rules |
+| `benchmark/samples/sample-manifest.example.json` | Metadata-only manifest example |
+| `benchmark/results/.gitkeep` | Keeps the local results folder in Git |
+| `benchmark/reports/.gitkeep` | Keeps the report output folder in Git |
+| `scripts/ai-benchmark-runner.mjs` | Mock-only local benchmark runner |
+
+## [AI_PROVIDER_BENCHMARK]
+
+Phase B1 benchmark command:
+
+```bash
+npm run ai:benchmark -- benchmark/samples/sample-manifest.example.json
+```
+
+The runner reads sample metadata, executes the deterministic mock provider flow, applies scoring, and writes JSON plus Markdown reports under `benchmark/reports/`.
+
+Real video files are not read by the mock runner and must not be committed. Private local media and transcripts belong in ignored folders:
+
+- `benchmark/samples/videos/`
+- `benchmark/samples/private/`
+- `benchmark/results/private/`
+
+## [PROVIDER_INTERFACE]
+
+The Phase B1 runner uses the normalized benchmark report shape and keeps provider output independent of app runtime structures. It validates the reporting and scoring workflow before real provider adapters are added.
+
+## [ORPHANS & PENDING]
+
+Phase B1 current state:
+
+- Mock benchmark runner is available.
+- Real provider adapters are not implemented.
+- No API keys are required.
+- No cloud upload exists.
+- Generated reports should be reviewed before commit and committed only when synthetic/mock.
+
+Pending after Phase B1:
+
+- Add the first real provider adapter behind the normalized interface.
+- Validate one provider against real Egyptian Arabic samples.
+- Compare provider reports and update the decision matrix.
+
+## [MILESTONES]
+
+AI milestone addendum:
+
+| # | Milestone | Status |
+|---|---|---|
+| 14 | AI Benchmark Runner Phase B1 | Complete |

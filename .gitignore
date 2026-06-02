@@ -6,6 +6,12 @@ node_modules/
 .env.local
 .env.*.local
 
+# Private benchmark inputs and generated scratch data
+benchmark/samples/videos/
+benchmark/samples/private/
+benchmark/results/private/
+benchmark/.runner-build/
+
 # Build output
 dist/
 
