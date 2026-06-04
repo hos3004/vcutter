@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Clip, VideoInfo, OverlaySettings, ProjectData, SourceVideo, ExportStatus, BatchState } from "../types";
 import { getHwAccel } from "../commands/video";
 import { saveProject as saveProjectCmd } from "../commands/project";
+import { apiJson, isTauriRuntime } from "../runtime";
 
 function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -28,6 +29,7 @@ function defaultOverlay(): OverlaySettings {
   return {
     logoEnabled: false,
     logoPath: "",
+    logoPreset: "",
     logoX: 10,
     logoY: 10,
     textEnabled: false,
@@ -111,6 +113,13 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       getHwAccel().then(setHwAccel).catch(() => setHwAccel("none"));
     }
   }, []);
+
+  useEffect(() => {
+    if (isTauriRuntime() || outputPath) return;
+    apiJson<{ outputPath: string }>("/api/runtime")
+      .then((runtime) => setOutputPath(runtime.outputPath))
+      .catch(() => {});
+  }, [outputPath]);
 
   // Auto-save debounced
   useEffect(() => {
@@ -228,7 +237,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       setSourceVideos([]);
       setCurrentSourceIndex(0);
     }
-    setOverlay(data.overlay);
+    setOverlay({ ...defaultOverlay(), ...data.overlay });
     setIntroPath(data.introPath);
     setOutroPath(data.outroPath);
     setOutputPath(data.outputPath);

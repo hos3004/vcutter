@@ -26,10 +26,10 @@ export default class AppErrorBoundary extends Component<AppErrorBoundaryProps, A
       return (
         <div className="app-error-screen">
           <div className="card app-error-card">
-            <h1>Screen error</h1>
+            <h1>حدث خطأ في الشاشة</h1>
             <p>{this.state.error.message}</p>
             <button className="btn btn-primary" onClick={() => this.setState({ error: null })}>
-              Try again
+              حاول مرة أخرى
             </button>
           </div>
         </div>

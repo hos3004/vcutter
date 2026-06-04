@@ -150,14 +150,14 @@ export default function TelegramView() {
   };
 
   const statusLabel: Record<string, string> = {
-    pending: "Pending",
-    waiting: "Waiting",
-    uploading: "Uploading",
-    published: "Published",
-    failed: "Failed",
-    missed: "Missed",
-    blocked_too_large: "Blocked - Too Large",
-    skipped: "Skipped",
+    pending: "معلق",
+    waiting: "في الانتظار",
+    uploading: "جاري الرفع",
+    published: "تم النشر",
+    failed: "فشل",
+    missed: "فات موعده",
+    blocked_too_large: "محجوب - الحجم كبير",
+    skipped: "تم التخطي",
   };
 
   const statusClass: Record<string, string> = {
@@ -190,23 +190,23 @@ export default function TelegramView() {
       {/* Missed items banner */}
       {missedItems.length > 0 && (
         <div className="card missed-banner">
-          <div className="card-title">Missed Scheduled Publications</div>
+          <div className="card-title">منشورات فات موعدها</div>
           <div className="card-description">
-            {missedItems.length} item(s) were scheduled while the app was closed.
+            {missedItems.length} عنصر كان مجدولا أثناء إغلاق التطبيق.
           </div>
           {missedItems.map((item) => (
             <div key={item.id} className="missed-item">
               <span>{item.clipName}</span>
-              <span className="missed-time">Scheduled: {formatTime(item.scheduledTime)}</span>
+              <span className="missed-time">الموعد: {formatTime(item.scheduledTime)}</span>
               <div className="missed-actions">
                 <button className="btn btn-small btn-primary" onClick={() => handlePublishMissed(item.id)}>
-                  Publish Now
+                  انشر الآن
                 </button>
                 <button className="btn btn-small btn-secondary" onClick={() => handleRescheduleMissed(item.id)}>
-                  Reschedule
+                  إعادة الجدولة
                 </button>
                 <button className="btn btn-small btn-secondary" onClick={() => handleSkipMissed(item.id)}>
-                  Skip
+                  تخطي
                 </button>
               </div>
             </div>
@@ -216,15 +216,15 @@ export default function TelegramView() {
 
       {/* Settings */}
       <div className="card telegram-settings">
-        <div className="card-title">Telegram Publishing Settings</div>
+        <div className="card-title">إعدادات النشر على تيليجرام</div>
         {!settings.enabled && (
           <div className="error-message">
-            Scheduled publishing is disabled. Queue items will remain pending until it is enabled.
+            النشر المجدول متوقف. عناصر الطابور ستبقى معلقة حتى يتم تفعيله.
           </div>
         )}
 
         <div className="settings-field">
-          <label className="field-label">Bot Token</label>
+          <label className="field-label">توكن البوت</label>
           <div className="tg-token-row">
             <input
               type={tokenVisible ? "text" : "password"}
@@ -237,9 +237,9 @@ export default function TelegramView() {
             <button
               className="btn btn-small btn-secondary"
               onClick={() => setTokenVisible(!tokenVisible)}
-              title={tokenVisible ? "Hide token" : "Show token"}
+              title={tokenVisible ? "إخفاء التوكن" : "إظهار التوكن"}
             >
-              {tokenVisible ? "Hide" : "Show"}
+              {tokenVisible ? "إخفاء" : "إظهار"}
             </button>
           </div>
           {settings.botToken && !tokenVisible && (
@@ -248,7 +248,7 @@ export default function TelegramView() {
         </div>
 
         <div className="settings-field">
-          <label className="field-label">Chat ID / Username</label>
+          <label className="field-label">معرف الشات / اسم المستخدم</label>
           <input
             type="text"
             className="text-input"
@@ -266,12 +266,12 @@ export default function TelegramView() {
               checked={settings.enabled}
               onChange={(e) => setSettings({ ...settings, enabled: e.target.checked })}
             />
-            <span style={{ marginLeft: "0.375rem" }}>Enable scheduled publishing</span>
+            <span style={{ marginInlineStart: "0.375rem" }}>تفعيل النشر المجدول</span>
           </label>
         </div>
 
         <div className="settings-field">
-          <label className="field-label">Caption Template</label>
+          <label className="field-label">قالب الوصف</label>
           <input
             type="text"
             className="text-input"
@@ -281,7 +281,7 @@ export default function TelegramView() {
             spellCheck={false}
           />
           <div className="tg-placeholders">
-            Available: {"{clipName}"} {"{date}"} {"{time}"} {"{duration}"} {"{fileName}"} {"{sourceName}"}
+            المتاح: {"{clipName}"} {"{date}"} {"{time}"} {"{duration}"} {"{fileName}"} {"{sourceName}"}
           </div>
         </div>
 
@@ -292,7 +292,7 @@ export default function TelegramView() {
               checked={settings.silent}
               onChange={(e) => setSettings({ ...settings, silent: e.target.checked })}
             />
-            <span>Silent notification</span>
+            <span>إشعار صامت</span>
           </label>
         </div>
 
@@ -303,16 +303,16 @@ export default function TelegramView() {
               checked={settings.protectContent}
               onChange={(e) => setSettings({ ...settings, protectContent: e.target.checked })}
             />
-            <span>Protect content (disable forwarding/saving)</span>
+            <span>حماية المحتوى (منع التحويل/الحفظ)</span>
           </label>
         </div>
 
         <div className="settings-actions">
           <button className="btn btn-primary" onClick={handleTest} disabled={testing || !settings.botToken || !settings.chatId}>
-            {testing ? "Testing..." : "Test Connection"}
+            {testing ? "جاري الاختبار..." : "اختبار الاتصال"}
           </button>
           <button className="btn btn-secondary" onClick={() => { saveSettings(); }}>
-            Save Settings
+            حفظ الإعدادات
           </button>
         </div>
 
@@ -322,24 +322,24 @@ export default function TelegramView() {
 
       {/* Queue */}
       <div className="card telegram-queue">
-        <div className="card-title">Publishing Queue</div>
+        <div className="card-title">طابور النشر</div>
         {!settings.enabled && queue.length > 0 && (
           <div className="card-description" style={{ color: "var(--warning)" }}>
-            Scheduler is paused while Telegram publishing is disabled.
+            الجدولة متوقفة لأن النشر على تيليجرام غير مفعل.
           </div>
         )}
 
         {exportedClips.length > 0 && (
           <div className="tg-add-queue">
             <button className="btn btn-primary btn-small" onClick={handleAddToQueue}>
-              Add {exportedClips.length} exported clip(s) to queue
+              إضافة {exportedClips.length} مقطع مصدّر إلى الطابور
             </button>
           </div>
         )}
 
         {queue.length === 0 ? (
           <div className="card-description">
-            No items in queue. Export clips and add them to the Telegram queue.
+            لا توجد عناصر في الطابور. صدّر المقاطع ثم أضفها إلى طابور تيليجرام.
           </div>
         ) : (
           <>
@@ -349,14 +349,14 @@ export default function TelegramView() {
                 className="btn btn-small btn-secondary"
                 onClick={() => setBatchSchedule(!batchSchedule)}
               >
-                {batchSchedule ? "Cancel Batch" : "Batch Schedule"}
+                {batchSchedule ? "إلغاء الجدولة الجماعية" : "جدولة جماعية"}
               </button>
             </div>
 
             {batchSchedule && (
               <div className="tg-batch-form">
                 <div className="tg-batch-field">
-                  <label className="field-label">Start date/time</label>
+                  <label className="field-label">وقت البداية</label>
                   <input
                     type="datetime-local"
                     className="text-input"
@@ -365,7 +365,7 @@ export default function TelegramView() {
                   />
                 </div>
                 <div className="tg-batch-field">
-                  <label className="field-label">Interval (minutes)</label>
+                  <label className="field-label">الفاصل بالدقائق</label>
                   <input
                     type="number"
                     className="text-input"
@@ -376,7 +376,7 @@ export default function TelegramView() {
                   />
                 </div>
                 <button className="btn btn-small btn-primary" onClick={applyBatchSchedule}>
-                  Apply Batch Schedule
+                  تطبيق الجدولة
                 </button>
               </div>
             )}
@@ -396,13 +396,13 @@ export default function TelegramView() {
                     <span className="tg-queue-name">{item.clipName}</span>
                     <span className={`status-badge ${statusClass[item.status] || ""}`}>
                       {item.status === "uploading"
-                        ? "Uploading..."
+                        ? "جاري الرفع..."
                         : statusLabel[item.status] || item.status}
                     </span>
                   </div>
                   <div className="tg-queue-meta">
-                    <span>Size: {formatFileSize(item.fileSize)}</span>
-                    <span>Scheduled: {formatTime(item.scheduledTime)}</span>
+                    <span>الحجم: {formatFileSize(item.fileSize)}</span>
+                    <span>الموعد: {formatTime(item.scheduledTime)}</span>
                   </div>
                   {editingCaption === item.id ? (
                     <div className="tg-edit-caption">
@@ -414,10 +414,10 @@ export default function TelegramView() {
                         spellCheck={false}
                       />
                       <button className="btn btn-small btn-primary" onClick={() => handleSaveCaption(item.id)}>
-                        Save
+                        حفظ
                       </button>
                       <button className="btn btn-small btn-secondary" onClick={() => setEditingCaption(null)}>
-                        Cancel
+                        إلغاء
                       </button>
                     </div>
                   ) : (
@@ -431,7 +431,7 @@ export default function TelegramView() {
                             setEditingCaption(item.id);
                           }}
                         >
-                          Edit Caption
+                          تعديل الوصف
                         </button>
                       )}
                     </div>
@@ -445,10 +445,10 @@ export default function TelegramView() {
                         onChange={(e) => setTimeEditValue(e.target.value)}
                       />
                       <button className="btn btn-small btn-primary" onClick={() => handleSaveTime(item.id)}>
-                        Save
+                        حفظ
                       </button>
                       <button className="btn btn-small btn-secondary" onClick={() => setEditingTime(null)}>
-                        Cancel
+                        إلغاء
                       </button>
                     </div>
                   ) : (
@@ -456,7 +456,7 @@ export default function TelegramView() {
                       {(item.status === "pending" || item.status === "waiting" || item.status === "missed") && (
                         <>
                           <button className="btn btn-small btn-primary" onClick={() => handlePublishNow(item.id)}>
-                            Publish Now
+                            انشر الآن
                           </button>
                           <button
                             className="btn btn-small btn-secondary"
@@ -469,27 +469,27 @@ export default function TelegramView() {
                               setEditingTime(item.id);
                             }}
                           >
-                            Reschedule
+                            إعادة الجدولة
                           </button>
                         </>
                       )}
                       {item.status === "failed" && (
                         <button className="btn btn-small btn-primary" onClick={() => handleRetry(item.id)}>
-                          Retry
+                          إعادة المحاولة
                         </button>
                       )}
                       {item.status === "blocked_too_large" && (
                         <span className="tg-too-large-msg">
-                          This file is too large for Telegram Bot API upload. Export a Telegram-optimized version or reduce bitrate/resolution.
+                          هذا الملف أكبر من حد Telegram Bot API. صدّر نسخة مخصصة لتيليجرام أو قلل الجودة/الدقة.
                         </span>
                       )}
                       {(item.status === "pending" || item.status === "waiting" || item.status === "missed" || item.status === "failed" || item.status === "blocked_too_large") && (
                         <button className="btn btn-small btn-secondary" onClick={() => handleSkip(item.id)}>
-                          Skip
+                          تخطي
                         </button>
                       )}
                       <button className="btn btn-small btn-secondary" onClick={() => handleRemove(item.id)}>
-                        Remove
+                        حذف
                       </button>
                     </div>
                   )}
@@ -505,16 +505,16 @@ export default function TelegramView() {
       {confirmPublish && (
         <div className="tg-confirm-overlay" onClick={() => setConfirmPublish(null)}>
           <div className="tg-confirm-dialog" onClick={(e) => e.stopPropagation()}>
-            <div className="card-title">Publish Now</div>
+            <div className="card-title">النشر الآن</div>
             <div className="card-description">
-              Publish this video immediately? This action cannot be undone.
+              هل تريد نشر هذا الفيديو فورا؟ لا يمكن التراجع عن هذه العملية.
             </div>
             <div className="tg-confirm-actions">
               <button className="btn btn-primary" onClick={confirmPublishNow}>
-                Publish
+                نشر
               </button>
               <button className="btn btn-secondary" onClick={() => setConfirmPublish(null)}>
-                Cancel
+                إلغاء
               </button>
             </div>
           </div>

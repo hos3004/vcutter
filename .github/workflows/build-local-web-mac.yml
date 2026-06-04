@@ -1,0 +1,31 @@
+name: Build Local Web macOS
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install packaged media tools
+        run: npm install --no-save ffmpeg-static ffprobe-static
+
+      - name: Package Local Web app
+        run: npm run package:mac-local-web
+
+      - name: Upload macOS Local Web package
+        uses: actions/upload-artifact@v4
+        with:
+          name: VCutter-Local-Web-mac
+          path: release/VCutter-Local-Web-mac-*.zip

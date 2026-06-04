@@ -29,6 +29,7 @@ export interface SourceVideo {
 export interface OverlaySettings {
   logoEnabled: boolean;
   logoPath: string;
+  logoPreset?: "watan" | "";
   logoX: number;
   logoY: number;
   textEnabled: boolean;
@@ -72,7 +73,9 @@ export interface TelegramQueueItem {
   createdAt: string;
 }
 
-export type View = "welcome" | "editor" | "export" | "telegram" | "aiLab";
+export type View = "welcome" | "editor" | "export" | "telegram";
+
+export type ExportProfile = "original" | "medium" | "compressed" | "telegram";
 
 export interface ExportStatus {
   clipId: string;

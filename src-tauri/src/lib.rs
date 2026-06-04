@@ -10,19 +10,43 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 const OPENAI_AUDIO_UPLOAD_LIMIT: u64 = 25 * 1024 * 1024;
+const TELEGRAM_EXPORT_TARGET_BYTES: u64 = 48 * 1024 * 1024;
 
-fn ffmpeg_cmd() -> Command {
-    let mut cmd = Command::new("ffmpeg");
+fn tool_command(tool_name: &str) -> Command {
+    #[cfg(windows)]
+    let executable_name = format!("{}.exe", tool_name);
+    #[cfg(not(windows))]
+    let executable_name = tool_name.to_string();
+
+    let mut candidates = Vec::new();
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(exe_dir) = exe_path.parent() {
+            candidates.push(exe_dir.join(&executable_name));
+            candidates.push(exe_dir.join("binaries").join(&executable_name));
+        }
+    }
+    if let Ok(current_dir) = std::env::current_dir() {
+        candidates.push(current_dir.join(&executable_name));
+        candidates.push(current_dir.join("src-tauri").join("binaries").join(&executable_name));
+    }
+
+    let command_path = candidates
+        .into_iter()
+        .find(|path| path.exists())
+        .unwrap_or_else(|| PathBuf::from(tool_name));
+
+    let mut cmd = Command::new(command_path);
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
     cmd
 }
 
+fn ffmpeg_cmd() -> Command {
+    tool_command("ffmpeg")
+}
+
 fn ffprobe_cmd() -> Command {
-    let mut cmd = Command::new("ffprobe");
-    #[cfg(windows)]
-    cmd.creation_flags(CREATE_NO_WINDOW);
-    cmd
+    tool_command("ffprobe")
 }
 
 use serde::{Deserialize, Serialize};
@@ -69,6 +93,8 @@ pub struct SourceVideo {
 pub struct OverlaySettings {
     pub logo_enabled: bool,
     pub logo_path: String,
+    #[serde(default)]
+    pub logo_preset: String,
     pub logo_x: i32,
     pub logo_y: i32,
     pub text_enabled: bool,
@@ -227,19 +253,46 @@ struct AppState {
     hw_accel: Mutex<String>,
 }
 
+fn encoder_smoke_test(encoder: &str) -> bool {
+    ffmpeg_cmd()
+        .args([
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=16x16:d=0.1",
+            "-frames:v",
+            "1",
+            "-c:v",
+            encoder,
+            "-pix_fmt",
+            "yuv420p",
+            "-f",
+            "null",
+            "-",
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .map(|output| output.status.success())
+        .unwrap_or(false)
+}
+
 fn detect_hw_accel() -> String {
-    let nvenc = ffmpeg_cmd()
+    let encoders = ffmpeg_cmd()
         .args(["-hide_banner", "-encoders"])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
         .ok();
-    if let Some(output) = nvenc {
+    if let Some(output) = encoders {
         let stdout = String::from_utf8_lossy(&output.stdout);
-        if stdout.contains("nvenc") {
+        if stdout.contains("h264_nvenc") && encoder_smoke_test("h264_nvenc") {
             return "nvenc".to_string();
         }
-        if stdout.contains("videotoolbox") {
+        if stdout.contains("h264_videotoolbox") && encoder_smoke_test("h264_videotoolbox") {
             return "videotoolbox".to_string();
         }
     }
@@ -610,6 +663,126 @@ fn cleanup_export_temp_files(paths: &[&Path]) {
             let _ = std::fs::remove_file(path);
         }
     }
+}
+
+fn run_direct_copy_export(
+    source_path: &str,
+    start_time: f64,
+    duration: f64,
+    output_path: &str,
+    clip_id: &str,
+    on_event: &Channel<ExportProgress>,
+) -> Result<(), String> {
+    send_progress(on_event, clip_id, 0.0, "exporting", None, None);
+
+    let args = vec![
+        "-y".to_string(),
+        "-ss".to_string(),
+        format_start_time(start_time),
+        "-i".to_string(),
+        source_path.to_string(),
+        "-to".to_string(),
+        format_duration(duration),
+        "-map".to_string(),
+        "0:v:0?".to_string(),
+        "-map".to_string(),
+        "0:a?".to_string(),
+        "-sn".to_string(),
+        "-dn".to_string(),
+        "-c".to_string(),
+        "copy".to_string(),
+        "-avoid_negative_ts".to_string(),
+        "make_zero".to_string(),
+        "-movflags".to_string(),
+        "+faststart".to_string(),
+        "-progress".to_string(),
+        "pipe:2".to_string(),
+        "-nostats".to_string(),
+        output_path.to_string(),
+    ];
+
+    let mut child = ffmpeg_cmd()
+        .args(&args)
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Failed to spawn FFmpeg: {}", e))?;
+
+    let stderr = child.stderr.take().unwrap();
+    let reader = std::io::BufReader::new(stderr);
+    let mut final_stderr = String::new();
+
+    for line in reader.lines() {
+        if let Ok(line) = line {
+            final_stderr.push_str(&line);
+            final_stderr.push('\n');
+            if let Some(secs) = parse_ffmpeg_progress_seconds(&line) {
+                let progress = (secs / duration * 99.0).clamp(0.0, 99.0);
+                send_progress(on_event, clip_id, progress, "exporting", None, None);
+            }
+        }
+    }
+
+    let status = child
+        .wait()
+        .map_err(|e| format!("FFmpeg wait failed: {}", e))?;
+
+    if !status.success() {
+        let error = if final_stderr.trim().is_empty() {
+            "Fast copy export failed".to_string()
+        } else {
+            format!("Fast copy export failed. FFmpeg said: {}", final_stderr.trim())
+        };
+        send_progress(on_event, clip_id, 0.0, "error", Some(error.clone()), None);
+        return Err(error);
+    }
+
+    send_progress(
+        on_event,
+        clip_id,
+        100.0,
+        "done",
+        None,
+        Some(output_path.to_string()),
+    );
+
+    Ok(())
+}
+
+fn unique_output_path(requested_path: &str) -> PathBuf {
+    let path = PathBuf::from(requested_path);
+    if !path.exists() {
+        return path;
+    }
+
+    let parent = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let stem = path
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .unwrap_or("video");
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("mp4");
+
+    for index in 2..10_000 {
+        let file_name = format!("{}_{}.{}", stem, index, extension);
+        let candidate = parent.join(file_name);
+        if !candidate.exists() {
+            return candidate;
+        }
+    }
+
+    let fallback = format!(
+        "{}_{}.{}",
+        stem,
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_millis())
+            .unwrap_or(0),
+        extension
+    );
+    parent.join(fallback)
 }
 
 fn escape_drawtext_value(value: &str) -> String {
@@ -1070,12 +1243,14 @@ async fn export_clip(
     output_path: String,
     logo_enabled: bool,
     logo_path: String,
+    logo_preset: String,
     text_enabled: bool,
     text: String,
     font_size: u32,
     font_color: String,
     intro_path: String,
     outro_path: String,
+    export_profile: String,
     hw_accel: String,
     on_event: Channel<ExportProgress>,
 ) -> Result<(), String> {
@@ -1088,10 +1263,34 @@ async fn export_clip(
     let segment_path = tmp_dir.join(format!("segment_{}.mp4", clip_id));
     let filtered_path = tmp_dir.join(format!("filtered_{}.mp4", clip_id));
     let concat_path = tmp_dir.join(format!("concat_{}.mp4", clip_id));
+    let final_output_path = unique_output_path(&output_path);
+    let final_output_path_string = final_output_path.to_string_lossy().to_string();
 
     let duration = end_time - start_time;
     if duration <= 0.0 {
         return Err("End time must be greater than start time".to_string());
+    }
+    let logo_path = resolve_logo_path(&app, &logo_path, &logo_preset);
+    let telegram_optimized = export_profile == "telegram";
+    let original_quality = export_profile == "original";
+    let medium_quality = export_profile == "medium";
+    let compressed_quality = export_profile == "compressed";
+    let medium_video_kbps = 1800_u32;
+    let medium_audio_kbps = 128_u32;
+    let has_logo = logo_enabled && !logo_path.is_empty();
+    let has_text = text_enabled && !text.is_empty();
+    let has_intro = !intro_path.is_empty();
+    let has_outro = !outro_path.is_empty();
+
+    if original_quality && !has_logo && !has_text && !has_intro && !has_outro {
+        return run_direct_copy_export(
+            &source_path,
+            start_time,
+            duration,
+            &final_output_path_string,
+            &clip_id,
+            &on_event,
+        );
     }
 
     // Step 1: Extract segment
@@ -1104,6 +1303,12 @@ async fn export_clip(
         source_path.clone(),
         "-to".to_string(),
         format_duration(duration),
+        "-map".to_string(),
+        "0:v:0?".to_string(),
+        "-map".to_string(),
+        "0:a?".to_string(),
+        "-sn".to_string(),
+        "-dn".to_string(),
         "-c".to_string(),
         "copy".to_string(),
         "-avoid_negative_ts".to_string(),
@@ -1115,11 +1320,6 @@ async fn export_clip(
         return Err(e);
     }
     send_progress(&on_event, &clip_id, 20.0, "exporting", None, None);
-
-    let has_logo = logo_enabled && !logo_path.is_empty();
-    let has_text = text_enabled && !text.is_empty();
-    let has_intro = !intro_path.is_empty();
-    let has_outro = !outro_path.is_empty();
 
     let current_input = if has_logo || has_text {
         // Step 2: Apply filters
@@ -1145,11 +1345,12 @@ async fn export_clip(
             None
         };
 
+        let is_watan_logo = logo_preset == "watan";
+
         if has_logo && has_text {
             let filter_complex = format!(
-                "[0:v][1:v]overlay={}:{}[v0];[v0]{}[v]",
-                logo_x_default(&logo_path),
-                logo_y_default(&logo_path),
+                "{};[v0]{}[v]",
+                logo_filter("v0", is_watan_logo, &logo_path),
                 text_filter.as_ref().unwrap()
             );
             args.push("-filter_complex".to_string());
@@ -1159,11 +1360,7 @@ async fn export_clip(
             args.push("-map".to_string());
             args.push("0:a?".to_string());
         } else if has_logo {
-            let filter_complex = format!(
-                "[0:v][1:v]overlay={}:{}[v]",
-                logo_x_default(&logo_path),
-                logo_y_default(&logo_path)
-            );
+            let filter_complex = logo_filter("v", is_watan_logo, &logo_path);
             args.push("-filter_complex".to_string());
             args.push(filter_complex);
             args.push("-map".to_string());
@@ -1242,13 +1439,22 @@ async fn export_clip(
     // Step 4: Final encode
     send_progress(&on_event, &clip_id, 70.0, "exporting", None, None);
 
-    let encoder = match hw_accel.as_str() {
-        "nvenc" => "h264_nvenc",
-        "videotoolbox" => "h264_videotoolbox",
-        _ => "libx264",
+    let encoder = if compressed_quality {
+        "libx264"
+    } else {
+        match hw_accel.as_str() {
+            "nvenc" => "h264_nvenc",
+            "videotoolbox" => "h264_videotoolbox",
+            _ => "libx264",
+        }
     };
 
     let mut encode_args = vec!["-y".to_string(), "-i".to_string(), final_input.clone()];
+    let telegram_bitrates = if telegram_optimized {
+        Some(calculate_telegram_bitrates(duration)?)
+    } else {
+        None
+    };
 
     match encoder {
         "h264_nvenc" => {
@@ -1257,9 +1463,31 @@ async fn export_clip(
                 "h264_nvenc".to_string(),
                 "-preset".to_string(),
                 "medium".to_string(),
-                "-cq".to_string(),
-                "23".to_string(),
             ]);
+            if let Some((video_kbps, _audio_kbps)) = telegram_bitrates {
+                encode_args.extend_from_slice(&[
+                    "-b:v".to_string(),
+                    format!("{}k", video_kbps),
+                    "-maxrate".to_string(),
+                    format!("{}k", video_kbps),
+                    "-bufsize".to_string(),
+                    format!("{}k", video_kbps * 2),
+                ]);
+            } else if medium_quality {
+                encode_args.extend_from_slice(&[
+                    "-b:v".to_string(),
+                    format!("{}k", medium_video_kbps),
+                    "-maxrate".to_string(),
+                    format!("{}k", medium_video_kbps),
+                    "-bufsize".to_string(),
+                    format!("{}k", medium_video_kbps * 2),
+                ]);
+            } else {
+                encode_args.extend_from_slice(&[
+                    "-cq".to_string(),
+                    if original_quality { "22" } else { "23" }.to_string(),
+                ]);
+            }
         }
         "h264_videotoolbox" => {
             encode_args.extend_from_slice(&[
@@ -1267,21 +1495,87 @@ async fn export_clip(
                 "h264_videotoolbox".to_string(),
                 "-allow_sw".to_string(),
                 "1".to_string(),
-                "-quality".to_string(),
-                "70".to_string(),
             ]);
+            if let Some((video_kbps, _audio_kbps)) = telegram_bitrates {
+                encode_args.extend_from_slice(&[
+                    "-b:v".to_string(),
+                    format!("{}k", video_kbps),
+                    "-maxrate".to_string(),
+                    format!("{}k", video_kbps),
+                ]);
+            } else if medium_quality {
+                encode_args.extend_from_slice(&[
+                    "-b:v".to_string(),
+                    format!("{}k", medium_video_kbps),
+                    "-maxrate".to_string(),
+                    format!("{}k", medium_video_kbps),
+                ]);
+            } else {
+                encode_args.extend_from_slice(&[
+                    "-quality".to_string(),
+                    if original_quality { "85" } else { "70" }.to_string(),
+                ]);
+            }
         }
         _ => {
             encode_args.extend_from_slice(&[
                 "-c:v".to_string(),
                 "libx264".to_string(),
                 "-preset".to_string(),
-                "medium".to_string(),
-                "-crf".to_string(),
-                "23".to_string(),
+                if compressed_quality { "slow" } else { "medium" }.to_string(),
             ]);
+            if let Some((video_kbps, _audio_kbps)) = telegram_bitrates {
+                encode_args.extend_from_slice(&[
+                    "-b:v".to_string(),
+                    format!("{}k", video_kbps),
+                    "-maxrate".to_string(),
+                    format!("{}k", video_kbps),
+                    "-bufsize".to_string(),
+                    format!("{}k", video_kbps * 2),
+                ]);
+            } else if medium_quality {
+                encode_args.extend_from_slice(&[
+                    "-b:v".to_string(),
+                    format!("{}k", medium_video_kbps),
+                    "-maxrate".to_string(),
+                    format!("{}k", medium_video_kbps),
+                    "-bufsize".to_string(),
+                    format!("{}k", medium_video_kbps * 2),
+                ]);
+            } else {
+                encode_args.extend_from_slice(&[
+                    "-crf".to_string(),
+                    (if compressed_quality {
+                        "28"
+                    } else if original_quality {
+                        "22"
+                    } else {
+                        "23"
+                    })
+                    .to_string(),
+                ]);
+            }
         }
     }
+
+    if telegram_optimized || medium_quality || compressed_quality {
+        encode_args.extend_from_slice(&[
+            "-vf".to_string(),
+            "scale=w=min(1280\\,iw):h=min(720\\,ih):force_original_aspect_ratio=decrease".to_string(),
+        ]);
+    }
+
+    let audio_bitrate = telegram_bitrates
+        .map(|(_, audio_kbps)| format!("{}k", audio_kbps))
+        .unwrap_or_else(|| {
+            if medium_quality {
+                format!("{}k", medium_audio_kbps)
+            } else if compressed_quality {
+                "96k".to_string()
+            } else {
+                "192k".to_string()
+            }
+        });
 
     encode_args.extend_from_slice(&[
         "-pix_fmt".to_string(),
@@ -1289,10 +1583,13 @@ async fn export_clip(
         "-c:a".to_string(),
         "aac".to_string(),
         "-b:a".to_string(),
-        "192k".to_string(),
+        audio_bitrate,
         "-movflags".to_string(),
         "+faststart".to_string(),
-        output_path.clone(),
+        "-progress".to_string(),
+        "pipe:2".to_string(),
+        "-nostats".to_string(),
+        final_output_path_string.clone(),
     ]);
 
     let mut child = ffmpeg_cmd()
@@ -1311,15 +1608,9 @@ async fn export_clip(
         if let Ok(line) = line {
             final_stderr.push_str(&line);
             final_stderr.push('\n');
-            if let Some(time_str) = line.find("time=") {
-                let time_part = &line[time_str + 5..];
-                if let Some(space) = time_part.find(' ') {
-                    let time_str = &time_part[..space];
-                    if let Some(secs) = parse_ffmpeg_time(time_str) {
-                        let progress = 70.0 + (secs / duration_secs * 30.0).min(30.0);
-                        send_progress(&on_event, &clip_id, progress, "exporting", None, None);
-                    }
-                }
+            if let Some(secs) = parse_ffmpeg_progress_seconds(&line) {
+                let progress = 70.0 + (secs / duration_secs * 30.0).clamp(0.0, 29.0);
+                send_progress(&on_event, &clip_id, progress, "exporting", None, None);
             }
         }
     }
@@ -1342,7 +1633,14 @@ async fn export_clip(
     // Cleanup temp files
     cleanup_export_temp_files(&[&segment_path, &filtered_path, &concat_path]);
 
-    send_progress(&on_event, &clip_id, 100.0, "done", None, Some(output_path));
+    send_progress(
+        &on_event,
+        &clip_id,
+        100.0,
+        "done",
+        None,
+        Some(final_output_path_string),
+    );
 
     Ok(())
 }
@@ -1390,6 +1688,77 @@ fn parse_ffmpeg_time(time_str: &str) -> Option<f64> {
     }
 }
 
+fn parse_ffmpeg_progress_seconds(line: &str) -> Option<f64> {
+    if let Some(value) = line.strip_prefix("out_time=") {
+        return parse_ffmpeg_time(value.trim());
+    }
+
+    if let Some(value) = line.strip_prefix("out_time_ms=") {
+        let micros: f64 = value.trim().parse().ok()?;
+        return Some(micros / 1_000_000.0);
+    }
+
+    None
+}
+
+fn calculate_telegram_bitrates(duration_secs: f64) -> Result<(u32, u32), String> {
+    if duration_secs <= 0.0 {
+        return Err("Cannot calculate Telegram bitrate for zero duration clip".to_string());
+    }
+
+    let total_kbps =
+        ((TELEGRAM_EXPORT_TARGET_BYTES as f64 * 8.0) / duration_secs / 1000.0).floor() as i64;
+    let audio_kbps: i64 = if duration_secs > 600.0 { 64 } else { 96 };
+    let container_margin_kbps: i64 = 24;
+    let video_kbps = total_kbps - audio_kbps - container_margin_kbps;
+
+    if video_kbps < 120 {
+        return Err(
+            "This clip is too long to fit under 50 MB with usable video quality. Split it into shorter clips or reduce the duration.".to_string(),
+        );
+    }
+
+    Ok((video_kbps as u32, audio_kbps as u32))
+}
+
+fn logo_filter(output_label: &str, is_watan_logo: bool, logo_path: &str) -> String {
+    if is_watan_logo {
+        return format!(
+            "[1:v]scale=w=219:h=122:force_original_aspect_ratio=decrease[logo];[0:v][logo]overlay=x=main_w*1634/1920:y=main_h*882/1080[{}]",
+            output_label
+        );
+    }
+
+    format!(
+        "[0:v][1:v]overlay={}:{}[{}]",
+        logo_x_default(logo_path),
+        logo_y_default(logo_path),
+        output_label
+    )
+}
+
+fn resolve_logo_path(app: &AppHandle, logo_path: &str, logo_preset: &str) -> String {
+    if logo_preset == "watan" {
+        if let Ok(exe_path) = std::env::current_exe() {
+            if let Some(exe_dir) = exe_path.parent() {
+                let beside_exe = exe_dir.join("logo.png");
+                if beside_exe.exists() {
+                    return beside_exe.to_string_lossy().to_string();
+                }
+            }
+        }
+
+        if let Ok(resource_dir) = app.path().resource_dir() {
+            let bundled_logo = resource_dir.join("logo.png");
+            if bundled_logo.exists() {
+                return bundled_logo.to_string_lossy().to_string();
+            }
+        }
+    }
+
+    logo_path.to_string()
+}
+
 fn logo_x_default(_logo_path: &str) -> String {
     "10".to_string()
 }
@@ -1407,12 +1776,15 @@ struct ExportRequest {
     output_path: String,
     logo_enabled: bool,
     logo_path: String,
+    #[serde(default)]
+    logo_preset: String,
     text_enabled: bool,
     text: String,
     font_size: u32,
     font_color: String,
     intro_path: String,
     outro_path: String,
+    export_profile: Option<String>,
 }
 
 #[tauri::command]
@@ -1432,12 +1804,14 @@ async fn export_all(
             clip.output_path,
             clip.logo_enabled,
             clip.logo_path,
+            clip.logo_preset,
             clip.text_enabled,
             clip.text,
             clip.font_size,
             clip.font_color,
             clip.intro_path,
             clip.outro_path,
+            clip.export_profile.unwrap_or_else(|| "original".to_string()),
             hw_accel.clone(),
             on_event.clone(),
         )

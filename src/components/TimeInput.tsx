@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { formatTime, formatTimePrecise, parseTime } from "../utils/time";
 
 interface TimeInputProps {
@@ -10,9 +11,20 @@ interface TimeInputProps {
 
 export default function TimeInput({ seconds, onChange, max, label, precise = false }: TimeInputProps) {
   const display = precise ? formatTimePrecise(seconds) : formatTime(seconds);
+  const [draft, setDraft] = useState(display);
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(display);
+    }
+  }, [display, focused]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const parsed = parseTime(e.target.value);
+    const value = e.target.value;
+    setDraft(value);
+
+    const parsed = parseTime(value);
     if (!isNaN(parsed) && parsed >= 0) {
       if (max !== undefined) {
         onChange(Math.min(parsed, max));
@@ -28,8 +40,18 @@ export default function TimeInput({ seconds, onChange, max, label, precise = fal
       <input
         type="text"
         className="time-input"
-        value={display}
+        dir="ltr"
+        inputMode="numeric"
+        value={focused ? draft : display}
         onChange={handleChange}
+        onFocus={() => {
+          setFocused(true);
+          setDraft(display);
+        }}
+        onBlur={() => {
+          setFocused(false);
+          setDraft(display);
+        }}
         spellCheck={false}
       />
     </div>

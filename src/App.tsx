@@ -6,8 +6,8 @@ import WelcomeView from "./views/WelcomeView";
 import ClipEditorView from "./views/ClipEditorView";
 import ExportView from "./views/ExportView";
 import TelegramView from "./views/TelegramView";
-import AILabView from "./views/AILabView";
 import AppErrorBoundary from "./components/AppErrorBoundary";
+import vcutterLogo from "./assets/vcutter-logo.png";
 
 function AppContent() {
   const [currentView, setCurrentView] = useState<View>("welcome");
@@ -28,9 +28,11 @@ function AppContent() {
     <div className="app-layout">
       <header className="app-header">
         <div className="app-header-content">
-          <span className="app-title">VCutter AI Lab</span>
+          <img className="app-logo" src={vcutterLogo} alt="VCutter" />
           {batchState.isRunning && (
-            <span className="batch-indicator">Batch: {batchState.completedClips}/{batchState.totalClips}</span>
+            <span className="batch-indicator">
+              المعالجة: {batchState.completedClips}/{batchState.totalClips}
+            </span>
           )}
         </div>
         <nav className="app-nav">
@@ -38,33 +40,27 @@ function AppContent() {
             className={currentView === "welcome" ? "active" : ""}
             onClick={() => setCurrentView("welcome")}
           >
-            Import
+            استيراد
           </button>
           <button
             className={currentView === "editor" ? "active" : ""}
             onClick={() => setCurrentView("editor")}
             disabled={!hasVideo}
           >
-            Editor
+            المحرر
           </button>
           <button
             className={currentView === "export" ? "active" : ""}
             onClick={() => setCurrentView("export")}
             disabled={!hasVideo}
           >
-            Export
+            التصدير
           </button>
           <button
             className={`${currentView === "telegram" ? "active" : ""}${missedItems.length > 0 ? " has-missed" : ""}`}
             onClick={() => setCurrentView("telegram")}
           >
-            Telegram{missedItems.length > 0 ? ` (${missedItems.length})` : ""}
-          </button>
-          <button
-            className={currentView === "aiLab" ? "active" : ""}
-            onClick={() => setCurrentView("aiLab")}
-          >
-            AI Lab
+            تيليجرام{missedItems.length > 0 ? ` (${missedItems.length})` : ""}
           </button>
         </nav>
       </header>
@@ -77,7 +73,6 @@ function AppContent() {
           <ExportView onExportComplete={handleExportComplete} />
         )}
         {currentView === "telegram" && <TelegramView />}
-        {currentView === "aiLab" && <AILabView />}
       </main>
     </div>
   );

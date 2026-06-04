@@ -16,6 +16,11 @@ benchmark/reports/mock-benchmark-*.md
 
 # Build output
 dist/
+release/
+data/
+exports/
+vcutter-portable*/
+vcutter-portable*.zip
 
 # Rust build artifacts
 src-tauri/target/

@@ -18,14 +18,14 @@ export default function SourceVideoList({
   return (
     <div className="source-video-list">
       <div className="source-video-list-header">
-        <span className="source-video-list-title">Source Videos</span>
+        <span className="source-video-list-title">مصادر الفيديو</span>
         <button className="btn btn-small btn-primary" onClick={onAdd}>
-          + Add
+          + إضافة
         </button>
       </div>
       <div className="source-video-items">
         {sources.length === 0 ? (
-          <div className="source-video-empty">No source videos</div>
+          <div className="source-video-empty">لا توجد فيديوهات</div>
         ) : (
           sources.map((sv, idx) => (
             <div
@@ -38,14 +38,14 @@ export default function SourceVideoList({
                   {sv.video.path.split(/[\\/]/).pop()}
                 </span>
                 <span className="source-video-item-meta">
-                  {sv.clips.length} clip{sv.clips.length !== 1 ? "s" : ""}
+                  {sv.clips.length} مقطع
                 </span>
               </div>
               {sources.length > 1 && (
                 <button
                   className="source-video-remove-btn"
                   onClick={(e) => { e.stopPropagation(); onRemove(idx); }}
-                  title="Remove source video"
+                  title="حذف مصدر الفيديو"
                 >
                   &times;
                 </button>

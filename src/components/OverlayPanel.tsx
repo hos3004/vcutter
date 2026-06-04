@@ -1,5 +1,6 @@
 import type { OverlaySettings } from "../types";
 import FilePicker from "./FilePicker";
+import { WATAN_LOGO_PATH } from "../constants/overlays";
 
 interface OverlayPanelProps {
   overlay: OverlaySettings;
@@ -18,55 +19,74 @@ export default function OverlayPanel({
   onIntroPathChange,
   onOutroPathChange,
 }: OverlayPanelProps) {
+  const selectWatanLogo = () => {
+    onOverlayChange({
+      ...overlay,
+      logoEnabled: true,
+      logoPath: WATAN_LOGO_PATH,
+      logoPreset: "watan",
+    });
+  };
+
   return (
     <div className="overlay-panel">
       <div className="overlay-section">
-        <h3 className="overlay-section-title">Logo Overlay</h3>
+        <h3 className="overlay-section-title">اللوجو</h3>
+        <button
+          type="button"
+          className={`watan-logo-button ${overlay.logoPreset === "watan" ? "active" : ""}`}
+          onClick={selectWatanLogo}
+          title="لوجو وطن"
+          aria-label="لوجو وطن"
+        >
+          <span className="watan-logo-mark">و</span>
+          <span>وطن</span>
+        </button>
         <label className="checkbox-label">
           <input
             type="checkbox"
             checked={overlay.logoEnabled}
             onChange={(e) => onOverlayChange({ ...overlay, logoEnabled: e.target.checked })}
           />
-          <span>Enable logo overlay</span>
+          <span>تفعيل اللوجو على الفيديو</span>
         </label>
         {overlay.logoEnabled && (
           <div className="overlay-fields">
             <FilePicker
-              label="Logo PNG"
+              label="ملف اللوجو"
               value={overlay.logoPath}
-              onChange={(path) => onOverlayChange({ ...overlay, logoPath: path })}
-              filters={[{ name: "Images", extensions: ["png", "jpg", "jpeg"] }]}
+              onChange={(path) => onOverlayChange({ ...overlay, logoPath: path, logoPreset: "" })}
+              filters={[{ name: "صور", extensions: ["png", "jpg", "jpeg"] }]}
             />
           </div>
         )}
       </div>
 
       <div className="overlay-section">
-        <h3 className="overlay-section-title">Text Overlay</h3>
+        <h3 className="overlay-section-title">نص على الفيديو</h3>
         <label className="checkbox-label">
           <input
             type="checkbox"
             checked={overlay.textEnabled}
             onChange={(e) => onOverlayChange({ ...overlay, textEnabled: e.target.checked })}
           />
-          <span>Enable text overlay</span>
+          <span>تفعيل النص على الفيديو</span>
         </label>
         {overlay.textEnabled && (
           <div className="overlay-fields">
             <div className="field-group">
-              <label className="field-label">Text</label>
+              <label className="field-label">النص</label>
               <input
                 type="text"
                 className="text-input"
                 value={overlay.text}
                 onChange={(e) => onOverlayChange({ ...overlay, text: e.target.value })}
-                placeholder="Enter overlay text"
+                placeholder="اكتب النص هنا"
                 spellCheck={false}
               />
             </div>
             <div className="field-group">
-              <label className="field-label">Font size</label>
+              <label className="field-label">حجم الخط</label>
               <input
                 type="number"
                 className="text-input"
@@ -79,7 +99,7 @@ export default function OverlayPanel({
               />
             </div>
             <div className="field-group">
-              <label className="field-label">Color</label>
+              <label className="field-label">اللون</label>
               <input
                 type="text"
                 className="text-input"
@@ -94,19 +114,19 @@ export default function OverlayPanel({
       </div>
 
       <div className="overlay-section">
-        <h3 className="overlay-section-title">Intro / Outro</h3>
+        <h3 className="overlay-section-title">الانترو / الاوترو</h3>
         <FilePicker
-          label="Intro video (optional)"
+          label="فيديو الانترو اختياري"
           value={introPath}
           onChange={onIntroPathChange}
-          filters={[{ name: "Videos", extensions: ["mp4", "mov", "avi", "mkv"] }]}
+          filters={[{ name: "فيديوهات", extensions: ["mp4", "mov", "avi", "mkv"] }]}
         />
         <div style={{ height: "0.5rem" }} />
         <FilePicker
-          label="Outro video (optional)"
+          label="فيديو الاوترو اختياري"
           value={outroPath}
           onChange={onOutroPathChange}
-          filters={[{ name: "Videos", extensions: ["mp4", "mov", "avi", "mkv"] }]}
+          filters={[{ name: "فيديوهات", extensions: ["mp4", "mov", "avi", "mkv"] }]}
         />
       </div>
     </div>

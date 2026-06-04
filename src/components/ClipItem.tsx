@@ -20,6 +20,13 @@ export default function ClipItem({
   onUpdate,
   onRemove,
 }: ClipItemProps) {
+  const exportStatusLabel: Record<string, string> = {
+    pending: "قيد الانتظار",
+    exporting: "جاري التصدير",
+    done: "تم",
+    error: "خطأ",
+  };
+
   return (
     <div className={`clip-item ${isSelected ? "selected" : ""}`} onClick={onSelect}>
       <div className="clip-item-header">
@@ -30,7 +37,7 @@ export default function ClipItem({
           onClick={(e) => e.stopPropagation()}
           spellCheck={false}
         />
-        <button className="clip-remove-btn" onClick={(e) => { e.stopPropagation(); onRemove(); }} title="Remove clip">
+        <button className="clip-remove-btn" onClick={(e) => { e.stopPropagation(); onRemove(); }} title="حذف المقطع">
           &times;
         </button>
       </div>
@@ -39,7 +46,7 @@ export default function ClipItem({
           seconds={clip.inPoint}
           onChange={(v) => onUpdate({ inPoint: v })}
           max={clip.outPoint - 0.001}
-          label="In"
+          label="البداية"
           precise={precise}
         />
         <span className="clip-time-sep">-</span>
@@ -47,7 +54,7 @@ export default function ClipItem({
           seconds={clip.outPoint}
           onChange={(v) => onUpdate({ outPoint: v })}
           max={maxDuration}
-          label="Out"
+          label="النهاية"
           precise={precise}
         />
       </div>
@@ -58,24 +65,23 @@ export default function ClipItem({
             checked={clip.publishEnabled}
             onChange={(e) => onUpdate({ publishEnabled: e.target.checked })}
           />
-          <span>Publish to Telegram</span>
+          <span>النشر على تيليجرام</span>
         </label>
       </div>
       {clip.publishEnabled && (
         <div className="clip-item-publish-fields" onClick={(e) => e.stopPropagation()}>
           <div className="field-group">
-            <label className="field-label">Caption</label>
-            <input
-              type="text"
-              className="text-input"
+            <label className="field-label">الوصف</label>
+            <textarea
+              className="text-input clip-caption-input"
               value={clip.caption}
               onChange={(e) => onUpdate({ caption: e.target.value })}
-              placeholder="Leave blank to use template"
+              placeholder="اتركه فارغا لاستخدام القالب"
               spellCheck={false}
             />
           </div>
           <div className="field-group">
-            <label className="field-label">Schedule time</label>
+            <label className="field-label">موعد النشر</label>
             <input
               type="datetime-local"
               className="text-input"
@@ -92,14 +98,14 @@ export default function ClipItem({
         <div className={`clip-export-status status-badge ${
           clip.exportStatus === "exporting" ? "exporting" : clip.exportStatus === "pending" ? "queued" : clip.exportStatus === "done" ? "done" : "error"
         }`}>
-          {clip.exportStatus}
+          {exportStatusLabel[clip.exportStatus] || clip.exportStatus}
         </div>
       )}
       {clip.exportStatus === "done" && (
-        <div className="clip-export-status status-badge done">Exported</div>
+        <div className="clip-export-status status-badge done">تم التصدير</div>
       )}
       {clip.exportStatus === "error" && (
-        <div className="clip-export-status status-badge error">Export Failed</div>
+        <div className="clip-export-status status-badge error">فشل التصدير</div>
       )}
     </div>
   );

@@ -1,11 +1,12 @@
 import { useState, useCallback, useRef } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { Channel } from "@tauri-apps/api/core";
 import { useProject } from "../store/projectStore";
 import { useTelegram } from "../store/telegramStore";
 import { exportAll, openFolder } from "../commands/export";
+import { createProgressChannel } from "../commands/progressChannel";
 import ExportProgress from "../components/ExportProgress";
-import type { ExportStatus } from "../types";
+import { apiJson, isTauriRuntime } from "../runtime";
+import type { ExportProfile, ExportStatus } from "../types";
 import type { ExportProgress as RustExportProgress } from "../commands/export";
 
 interface ExportViewProps {
@@ -35,6 +36,7 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
   const [exporting, setExporting] = useState(false);
   const [clipSelection, setClipSelection] = useState<Record<string, boolean>>({});
   const [error, setError] = useState("");
+  const [exportProfile, setExportProfile] = useState<ExportProfile>("original");
   const exportRef = useRef(false);
 
   const allSelected = clips.length > 0 && clips.every((c) => clipSelection[c.id]);
@@ -54,10 +56,16 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
 
   const handlePickOutput = async () => {
     try {
+      if (!isTauriRuntime()) {
+        const result = await apiJson<{ outputPath: string }>("/api/runtime");
+        setOutputPath(result.outputPath);
+        return;
+      }
+
       const result = await openDialog({
         directory: true,
         multiple: false,
-        title: "Select output folder",
+        title: "اختر مجلد التصدير",
       });
       if (result) {
         setOutputPath(result as string);
@@ -70,13 +78,13 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
   const handleExport = async () => {
     if (exportRef.current) return;
     if (!sourceVideo || !outputPath) {
-      setError("Please select an output folder");
+      setError("اختر مجلد التصدير أولا");
       return;
     }
 
     const selectedClips = clips.filter((c) => clipSelection[c.id]);
     if (selectedClips.length === 0) {
-      setError("Please select at least one clip to export");
+      setError("اختر مقطعا واحدا على الأقل للتصدير");
       return;
     }
 
@@ -84,7 +92,7 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
     setExporting(true);
     exportRef.current = true;
 
-    const channel = new Channel<RustExportProgress>();
+    const channel = createProgressChannel<RustExportProgress>();
     channel.onmessage = (progress: RustExportProgress) => {
       const status: ExportStatus = {
         clipId: progress.clip_id,
@@ -106,12 +114,14 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
         outputPath: `${outputPath}\\${safeName}.mp4`,
         logoEnabled: overlay.logoEnabled,
         logoPath: overlay.logoPath,
+        logoPreset: overlay.logoPreset,
         textEnabled: overlay.textEnabled,
         text: overlay.text,
         fontSize: overlay.fontSize,
         fontColor: overlay.fontColor,
         introPath,
         outroPath,
+        exportProfile,
       };
     });
 
@@ -172,14 +182,14 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
         <div className="export-settings">
           <div className="card">
             <div className="card-title">
-              Export Settings
+              إعدادات التصدير
               {sourceVideos.length > 1 && (
                 <span className="card-title-sub"> ({sourceVideo?.path.split(/[\\/]/).pop()})</span>
               )}
             </div>
             {sourceVideos.length > 1 && (
               <div className="export-source-selector">
-                <label className="field-label">Source video</label>
+                <label className="field-label">مصدر الفيديو</label>
                 <select
                   className="text-input"
                   value={currentSourceIndex}
@@ -187,7 +197,7 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
                 >
                   {sourceVideos.map((sv, idx) => (
                     <option key={idx} value={idx}>
-                      {sv.video.path.split(/[\\/]/).pop()} ({sv.clips.length} clips)
+                      {sv.video.path.split(/[\\/]/).pop()} ({sv.clips.length} مقطع)
                     </option>
                   ))}
                 </select>
@@ -201,7 +211,7 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
                   onChange={toggleAll}
                   disabled={clips.length === 0}
                 />
-                <span>Select all clips ({clips.length})</span>
+                <span>تحديد كل المقاطع ({clips.length})</span>
               </label>
               {clips.map((clip) => (
                 <label key={clip.id} className="checkbox-label clip-check">
@@ -215,26 +225,70 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
               ))}
               {clips.length === 0 && (
                 <div className="card-description" style={{ marginTop: "0.5rem" }}>
-                  No clips created yet. Go to Editor to add clips.
+                  لا توجد مقاطع بعد. انتقل إلى المحرر لإضافة مقاطع.
                 </div>
               )}
             </div>
 
             <div style={{ marginTop: "1rem" }}>
-              <div className="field-label">Output folder</div>
+              <div className="field-label">مجلد التصدير</div>
               <div className="file-picker-row">
                 <input
                   type="text"
                   className="text-input file-picker-input"
                   value={outputPath}
                   onChange={(e) => setOutputPath(e.target.value)}
-                  placeholder="Select output folder..."
+                  placeholder="اختر مجلد التصدير..."
                   readOnly
                 />
                 <button className="btn btn-secondary btn-small" onClick={handlePickOutput}>
-                  Browse
+                  اختيار
                 </button>
               </div>
+            </div>
+
+            <div className="export-profile-group">
+              <div className="field-label">نوع الرندر</div>
+              <div className="segmented-control segmented-control-four">
+                <button
+                  type="button"
+                  className={exportProfile === "original" ? "active" : ""}
+                  onClick={() => setExportProfile("original")}
+                >
+                  عادي
+                </button>
+                <button
+                  type="button"
+                  className={exportProfile === "medium" ? "active" : ""}
+                  onClick={() => setExportProfile("medium")}
+                >
+                  HD 720
+                </button>
+                <button
+                  type="button"
+                  className={exportProfile === "compressed" ? "active" : ""}
+                  onClick={() => setExportProfile("compressed")}
+                >
+                  حجم مضغوط
+                </button>
+                <button
+                  type="button"
+                  className={exportProfile === "telegram" ? "active" : ""}
+                  onClick={() => setExportProfile("telegram")}
+                >
+                  تيليجرام &lt; 50 MB
+                </button>
+              </div>
+              {exportProfile === "telegram" && (
+                <div className="card-description export-profile-note">
+                  يستهدف حوالي 48 ميجابايت لكل مقطع مع bitrate محسوب ودقة 720p أو أقل.
+                </div>
+              )}
+              {exportProfile === "compressed" && (
+                <div className="card-description export-profile-note">
+                  ضغط H.264 بجودة مقبولة وحجم أصغر: دقة 720p أو أقل، صوت 96k، وقد يكون أبطأ من الرندر العادي.
+                </div>
+              )}
             </div>
 
             {error && <div className="error-message" style={{ marginTop: "0.5rem" }}>{error}</div>}
@@ -245,15 +299,15 @@ export default function ExportView({ onExportComplete }: ExportViewProps) {
                 onClick={handleExport}
                 disabled={exporting || !anySelected || !outputPath}
               >
-                {exporting ? "Exporting..." : "Export Selected"}
+                {exporting ? "جاري التصدير..." : "تصدير المحدد"}
               </button>
               {hasDoneExports && (
                 <button className="btn btn-secondary" onClick={handleAddToTelegram}>
-                  Add to Telegram Queue
+                  إضافة إلى طابور تيليجرام
                 </button>
               )}
               <button className="btn btn-secondary" onClick={onExportComplete}>
-                Back to Editor
+                رجوع للمحرر
               </button>
             </div>
           </div>

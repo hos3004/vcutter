@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { probeVideo } from "../commands/video";
+import { importVideoFile, probeVideo } from "../commands/video";
 import { useProject } from "../store/projectStore";
+import vcutterLogo from "../assets/vcutter-logo.png";
+import { isTauriRuntime } from "../runtime";
 
 interface WelcomeViewProps {
   onVideoImported: () => void;
@@ -15,10 +17,27 @@ export default function WelcomeView({ onVideoImported }: WelcomeViewProps) {
   const handleImport = async () => {
     setError("");
     try {
+      if (!isTauriRuntime()) {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".mp4,.mov,.avi,.mkv,.webm,.wmv,video/*";
+        const file = await new Promise<File | null>((resolve) => {
+          input.onchange = () => resolve(input.files?.[0] || null);
+          input.click();
+        });
+        if (!file) return;
+
+        setLoading(true);
+        const info = await importVideoFile(file);
+        addSourceVideo(info);
+        onVideoImported();
+        return;
+      }
+
       const result = await open({
         multiple: false,
         filters: [
-          { name: "Videos", extensions: ["mp4", "mov", "avi", "mkv", "webm", "wmv"] },
+          { name: "فيديوهات", extensions: ["mp4", "mov", "avi", "mkv", "webm", "wmv"] },
         ],
       });
       if (!result) return;
@@ -40,25 +59,22 @@ export default function WelcomeView({ onVideoImported }: WelcomeViewProps) {
     <div className="view-container welcome-view">
       <div className="import-panel">
         <div className="import-panel-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-            <polygon points="23 7 16 12 23 17 23 7" />
-            <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
-          </svg>
+          <img src={vcutterLogo} alt="" />
         </div>
         <div className="import-panel-title">
-          {hasExisting ? "Add Another Video" : "Import a Video"}
+          {hasExisting ? "إضافة فيديو آخر" : "استيراد فيديو"}
         </div>
         <div className="import-panel-description">
           {hasExisting
-            ? "Import an additional video file to create clips from a new source."
-            : "Select a video file to get started. Analyze its metadata and begin creating clips."}
+            ? "استورد ملف فيديو إضافي لإنشاء مقاطع من مصدر جديد."
+            : "اختر ملف فيديو للبدء. سيتم تحليل بياناته ثم يمكنك إنشاء المقاطع."}
         </div>
         <div className="import-panel-formats">
-          Supported formats: MP4, MOV, AVI, MKV, WEBM, WMV
+          الصيغ المدعومة: MP4, MOV, AVI, MKV, WEBM, WMV
         </div>
         <button className="btn btn-primary btn-large" onClick={handleImport} disabled={loading}>
           {loading ? (
-            <span>Analyzing...</span>
+            <span>جاري التحليل...</span>
           ) : (
             <span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: "6px", verticalAlign: "middle" }}>
@@ -66,7 +82,7 @@ export default function WelcomeView({ onVideoImported }: WelcomeViewProps) {
                 <polyline points="17 8 12 3 7 8" />
                 <line x1="12" y1="3" x2="12" y2="15" />
               </svg>
-              {hasExisting ? "Browse for Video" : "Browse for Video"}
+              اختيار فيديو
             </span>
           )}
         </button>

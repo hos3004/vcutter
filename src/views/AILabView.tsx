@@ -32,10 +32,10 @@ export default function AILabView() {
     <div className="view-container ai-lab-view">
       <section className="ai-lab-header">
         <div>
-          <h1>AI Lab</h1>
-          <p>Benchmark Arabic transcription providers without changing production clipping or export.</p>
+          <h1>معمل الذكاء</h1>
+          <p>اختبار مزودي التفريغ العربي بدون التأثير على القص أو التصدير الفعلي.</p>
         </div>
-        <span className="ai-lab-badge">Separate test build</span>
+        <span className="ai-lab-badge">مسار اختبار منفصل</span>
       </section>
 
       <section className="ai-lab-provider-tabs">
@@ -43,13 +43,13 @@ export default function AILabView() {
           className={`btn ${provider === "speechmatics" ? "btn-primary" : "btn-secondary"}`}
           onClick={() => setProvider("speechmatics")}
         >
-          Speechmatics Batch
+          Speechmatics دفعة
         </button>
         <button
           className={`btn ${provider === "openai" ? "btn-primary" : "btn-secondary"}`}
           onClick={() => setProvider("openai")}
         >
-          OpenAI Smoke Test
+          اختبار OpenAI
         </button>
       </section>
 
@@ -66,31 +66,31 @@ function AutomationDatabasePanel() {
     <section className="card ai-lab-result">
       <div className="ai-lab-result-header">
         <div>
-          <h2 className="card-title">Automation SQLite Schema</h2>
+          <h2 className="card-title">مخطط قاعدة الأتمتة SQLite</h2>
           <p className="card-description">
-            Schema foundation for program profiles, training examples, transcripts, clip candidates, and backup-channel scheduling.
+            أساس قاعدة البيانات للبروفايلات، أمثلة التدريب، التفريغات، ترشيحات المقاطع، وجدولة قناة النسخ الاحتياطي.
           </p>
         </div>
-        {status && <span className="ai-lab-badge">schema v{status.schemaVersion}</span>}
+        {status && <span className="ai-lab-badge">المخطط v{status.schemaVersion}</span>}
       </div>
 
       <div className="ai-lab-button-row">
         <button className="btn btn-primary" onClick={() => setStatus(getAutomationSchemaPreview())}>
-          Show schema
+          عرض المخطط
         </button>
         <button className="btn btn-secondary" onClick={() => setStatus(null)}>
-          Hide schema
+          إخفاء المخطط
         </button>
       </div>
 
       <div className="ai-lab-error">
-        Runtime SQLite initialization is deferred to avoid antivirus false positives from native SQLite build scripts.
+        تهيئة SQLite مؤجلة لتجنب إنذارات برامج الحماية الخاطئة من سكربتات بناء SQLite الأصلية.
       </div>
 
       {status && (
         <div className="ai-db-status">
           <div>
-            <strong>{status.initialized ? "Initialized" : "Schema preview only"}</strong>
+            <strong>{status.initialized ? "تمت التهيئة" : "معاينة المخطط فقط"}</strong>
             <span>{status.databasePath}</span>
           </div>
           <div className="ai-db-table-grid">
@@ -218,29 +218,28 @@ function SpeechmaticsPanel() {
     <>
       <section className="ai-lab-grid">
         <div className="card ai-lab-config">
-          <h2 className="card-title">Speechmatics Batch Speech-to-Text</h2>
+          <h2 className="card-title">تفريغ Speechmatics الجماعي</h2>
           <p className="card-description">
-            Speechmatics is being tested as the primary Arabic transcription provider. This does not yet affect
-            production clipping/export.
+            يتم اختبار Speechmatics كمزود أساسي للتفريغ العربي. هذا لا يؤثر حاليا على القص أو التصدير الفعلي.
           </p>
 
           <div className="ai-lab-stack">
             <div className="field-group">
-              <label className="field-label" htmlFor="speechmatics-key">Speechmatics API key</label>
+              <label className="field-label" htmlFor="speechmatics-key">مفتاح Speechmatics API</label>
               <input
                 id="speechmatics-key"
                 type="password"
                 className="text-input"
                 value={apiKey}
                 onChange={(event) => setApiKey(event.target.value)}
-                placeholder="Paste key for this test run"
+                placeholder="الصق المفتاح لهذا الاختبار"
                 spellCheck={false}
               />
             </div>
 
             <div className="ai-lab-row">
               <div className="field-group">
-                <label className="field-label" htmlFor="speechmatics-region">Region</label>
+                <label className="field-label" htmlFor="speechmatics-region">المنطقة</label>
                 <select
                   id="speechmatics-region"
                   className="text-input"
@@ -254,7 +253,7 @@ function SpeechmaticsPanel() {
               </div>
 
               <div className="field-group">
-                <label className="field-label" htmlFor="speechmatics-language">Language</label>
+                <label className="field-label" htmlFor="speechmatics-language">اللغة</label>
                 <input
                   id="speechmatics-language"
                   type="text"
@@ -268,28 +267,28 @@ function SpeechmaticsPanel() {
 
             <div className="ai-lab-row">
               <div className="field-group">
-                <label className="field-label" htmlFor="speechmatics-operating-point">Operating point</label>
+                <label className="field-label" htmlFor="speechmatics-operating-point">مستوى التشغيل</label>
                 <select
                   id="speechmatics-operating-point"
                   className="text-input"
                   value={operatingPoint}
                   onChange={(event) => setOperatingPoint(event.target.value as SpeechmaticsOperatingPoint)}
                 >
-                  <option value="enhanced">enhanced</option>
-                  <option value="standard">standard</option>
+                  <option value="enhanced">محسن</option>
+                  <option value="standard">قياسي</option>
                 </select>
               </div>
 
               <div className="field-group">
-                <label className="field-label" htmlFor="speechmatics-diarization">Diarization</label>
+                <label className="field-label" htmlFor="speechmatics-diarization">تمييز المتحدثين</label>
                 <select
                   id="speechmatics-diarization"
                   className="text-input"
                   value={diarization}
                   onChange={(event) => setDiarization(event.target.value as SpeechmaticsDiarization)}
                 >
-                  <option value="speaker">speaker</option>
-                  <option value="none">none</option>
+                  <option value="speaker">متحدث</option>
+                  <option value="none">بدون</option>
                 </select>
               </div>
             </div>
@@ -300,45 +299,45 @@ function SpeechmaticsPanel() {
                 checked={enablePunctuation}
                 onChange={(event) => setEnablePunctuation(event.target.checked)}
               />
-              Enable punctuation and formatting
+              تفعيل علامات الترقيم والتنسيق
             </label>
 
             <FilePicker
-              label="Audio/video file"
+              label="ملف صوت/فيديو"
               value={filePath}
               onChange={setFilePath}
-              filters={[{ name: "Speechmatics media", extensions: SPEECHMATICS_EXTENSIONS }]}
+              filters={[{ name: "وسائط Speechmatics", extensions: SPEECHMATICS_EXTENSIONS }]}
             />
 
             <div className="ai-lab-button-row">
               <button className="btn btn-secondary" onClick={handleConnectionTest} disabled={!apiKey.trim() || isRunning}>
-                Test connection
+                اختبار الاتصال
               </button>
               <button className="btn btn-secondary" onClick={handleUsageCheck} disabled={!apiKey.trim() || isRunning}>
-                Check usage
+                فحص الاستخدام
               </button>
               <button className="btn btn-primary" onClick={handleRun} disabled={!canRun}>
-                {isRunning ? "Running..." : "Run transcription"}
+                {isRunning ? "جاري التشغيل..." : "تشغيل التفريغ"}
               </button>
             </div>
           </div>
         </div>
 
         <div className="card ai-lab-status">
-          <h2 className="card-title">Status</h2>
+          <h2 className="card-title">الحالة</h2>
           <ul className="ai-lab-list">
-            <li>Auth uses `Authorization: Bearer` in the Rust backend.</li>
-            <li>Jobs are polled and fetched from the same selected region.</li>
-            <li>Output is fetched as `json-v2` and normalized into transcript segments.</li>
-            <li>API key is not persisted and is never displayed in logs.</li>
-            <li>Manual clipping, export, Telegram, and Process All remain untouched.</li>
+            <li>المصادقة تستخدم `Authorization: Bearer` في خلفية Rust.</li>
+            <li>يتم متابعة المهام وجلبها من نفس المنطقة المختارة.</li>
+            <li>يتم جلب الناتج كـ `json-v2` وتحويله إلى مقاطع تفريغ منظمة.</li>
+            <li>لا يتم حفظ مفتاح API ولا يظهر في السجلات.</li>
+            <li>القص اليدوي والتصدير وتيليجرام ومعالجة الكل لا تتغير.</li>
           </ul>
 
           {jobStatus && (
             <div className="ai-lab-status-box">
               <strong>{jobStatus.status}</strong>
               <span>{jobStatus.jobId}</span>
-              {typeof jobStatus.duration === "number" && <span>{jobStatus.duration.toFixed(2)} seconds reported</span>}
+              {typeof jobStatus.duration === "number" && <span>{jobStatus.duration.toFixed(2)} ثانية مسجلة</span>}
               {(Array.isArray(jobStatus.errors) ? jobStatus.errors : []).map((item) => (
                 <span key={item} className="ai-lab-error-line">{item}</span>
               ))}
@@ -366,9 +365,9 @@ function SpeechmaticsResult({ result }: { result: SpeechmaticsTranscriptResult }
     <section className="card ai-lab-result">
       <div className="ai-lab-result-header">
         <div>
-          <h2 className="card-title">Speechmatics Transcript</h2>
+          <h2 className="card-title">تفريغ Speechmatics</h2>
           <p className="card-description">
-            {result.region.toUpperCase()} / {result.language} / {result.transcript.length} segments
+            {result.region.toUpperCase()} / {result.language} / {result.transcript.length} مقطع
           </p>
         </div>
         <span className="ai-lab-badge">{result.jobId}</span>
@@ -380,19 +379,19 @@ function SpeechmaticsResult({ result }: { result: SpeechmaticsTranscriptResult }
         {result.transcript.slice(0, 80).map((segment) => (
           <div className="ai-lab-segment" key={segment.id}>
             <span>{formatMs(segment.startMs)} - {formatMs(segment.endMs)}</span>
-            <strong>{segment.speakerId || "speaker"}</strong>
+            <strong>{segment.speakerId || "متحدث"}</strong>
             <p>{segment.text}</p>
           </div>
         ))}
       </div>
 
       <details className="ai-lab-raw">
-        <summary>Raw normalized JSON preview</summary>
+        <summary>معاينة JSON المنظمة</summary>
         <pre>{JSON.stringify({ transcript: result.transcript, promptContent: result.promptContent }, null, 2)}</pre>
       </details>
 
       <details className="ai-lab-raw">
-        <summary>Raw Speechmatics json-v2 response</summary>
+        <summary>استجابة Speechmatics json-v2 الخام</summary>
         <pre>{result.rawJson}</pre>
       </details>
     </section>
@@ -444,23 +443,23 @@ function OpenAIPanel() {
     <>
       <section className="ai-lab-grid">
         <div className="card ai-lab-config">
-          <h2 className="card-title">OpenAI Speech-to-Text Smoke Test</h2>
+          <h2 className="card-title">اختبار تفريغ OpenAI</h2>
           <div className="ai-lab-stack">
             <div className="field-group">
-              <label className="field-label" htmlFor="ai-api-key">OpenAI API key</label>
+              <label className="field-label" htmlFor="ai-api-key">مفتاح OpenAI API</label>
               <input
                 id="ai-api-key"
                 type="password"
                 className="text-input"
                 value={apiKey}
                 onChange={(event) => setApiKey(event.target.value)}
-                placeholder="Paste key for this test run"
+                placeholder="الصق المفتاح لهذا الاختبار"
                 spellCheck={false}
               />
             </div>
 
             <div className="field-group">
-              <label className="field-label" htmlFor="ai-model">Model</label>
+              <label className="field-label" htmlFor="ai-model">الموديل</label>
               <select
                 id="ai-model"
                 className="text-input"
@@ -474,7 +473,7 @@ function OpenAIPanel() {
             </div>
 
             <div className="field-group">
-              <label className="field-label" htmlFor="ai-language">Language</label>
+              <label className="field-label" htmlFor="ai-language">اللغة</label>
               <input
                 id="ai-language"
                 type="text"
@@ -486,14 +485,14 @@ function OpenAIPanel() {
             </div>
 
             <FilePicker
-              label="Media file"
+              label="ملف الوسائط"
               value={filePath}
               onChange={setFilePath}
-              filters={[{ name: "Audio or video", extensions: OPENAI_EXTENSIONS }]}
+              filters={[{ name: "صوت أو فيديو", extensions: OPENAI_EXTENSIONS }]}
             />
 
             <div className="field-group">
-              <label className="field-label" htmlFor="ai-prompt">Prompt context</label>
+              <label className="field-label" htmlFor="ai-prompt">سياق البرومبت</label>
               <textarea
                 id="ai-prompt"
                 className="text-input ai-lab-textarea"
@@ -504,19 +503,19 @@ function OpenAIPanel() {
             </div>
 
             <button className="btn btn-primary" onClick={handleRun} disabled={!canRun}>
-              {isRunning ? "Transcribing..." : "Run transcription"}
+              {isRunning ? "جاري التفريغ..." : "تشغيل التفريغ"}
             </button>
           </div>
         </div>
 
         <div className="card ai-lab-status">
-          <h2 className="card-title">Test Scope</h2>
+          <h2 className="card-title">نطاق الاختبار</h2>
           <ul className="ai-lab-list">
-            <li>API key is used in memory for this request only.</li>
-            <li>No key is saved to project files or app storage.</li>
-            <li>Files are uploaded only when you press Run transcription.</li>
-            <li>Maximum upload size is 25 MB for this OpenAI test path.</li>
-            <li>Export, Telegram, Process All, and manual clips are unchanged.</li>
+            <li>يستخدم مفتاح API في الذاكرة لهذا الطلب فقط.</li>
+            <li>لا يتم حفظ أي مفتاح في ملفات المشروع أو تخزين التطبيق.</li>
+            <li>لا يتم رفع الملفات إلا عند الضغط على تشغيل التفريغ.</li>
+            <li>الحد الأقصى للرفع هو 25 ميجابايت في مسار اختبار OpenAI.</li>
+            <li>التصدير وتيليجرام ومعالجة الكل والقص اليدوي لا تتغير.</li>
           </ul>
           {error && <div className="ai-lab-error">{error}</div>}
         </div>
@@ -526,16 +525,16 @@ function OpenAIPanel() {
         <section className="card ai-lab-result">
           <div className="ai-lab-result-header">
             <div>
-              <h2 className="card-title">Transcript</h2>
+              <h2 className="card-title">التفريغ</h2>
               <p className="card-description">
                 {result.providerId} / {result.model} / {(result.fileSize / (1024 * 1024)).toFixed(2)} MB
               </p>
             </div>
-            <span className="ai-lab-badge">{result.language || "auto"}</span>
+            <span className="ai-lab-badge">{result.language || "تلقائي"}</span>
           </div>
           <textarea className="text-input ai-lab-output" value={result.text} readOnly spellCheck={false} />
           <details className="ai-lab-raw">
-            <summary>Raw JSON response</summary>
+            <summary>استجابة JSON الخام</summary>
             <pre>{result.rawJson}</pre>
           </details>
         </section>

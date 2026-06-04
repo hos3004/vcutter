@@ -1,16 +1,17 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Channel } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { probeVideo } from "../commands/video";
+import { importVideoFile, probeVideo } from "../commands/video";
 import { useProject } from "../store/projectStore";
 import { useTelegram } from "../store/telegramStore";
 import VideoPlayer from "../components/VideoPlayer";
 import ClipList from "../components/ClipList";
 import OverlayPanel from "../components/OverlayPanel";
 import SourceVideoList from "../components/SourceVideoList";
-import { exportClip } from "../commands/export";
+import { exportClip, openFolder } from "../commands/export";
+import { createProgressChannel } from "../commands/progressChannel";
 import { formatTime, formatTimePrecise, formatDuration } from "../utils/time";
-import type { Clip, ExportStatus } from "../types";
+import { apiJson, isTauriRuntime } from "../runtime";
+import type { Clip, ExportProfile, ExportStatus } from "../types";
 import type { ExportProgress as RustExportProgress } from "../commands/export";
 
 export default function ClipEditorView() {
@@ -50,9 +51,15 @@ export default function ClipEditorView() {
   const [importLoading, setImportLoading] = useState(false);
   const [importError, setImportError] = useState("");
   const [showBatchProgress, setShowBatchProgress] = useState(false);
+  const [batchExportProfile, setBatchExportProfile] = useState<ExportProfile>("original");
   const exportRef = useRef(false);
 
   const selectedClip = clips.find((c) => c.id === selectedClipId);
+
+  const handleOpenOutputFolder = useCallback(() => {
+    if (!outputPath) return;
+    openFolder(outputPath).catch(console.error);
+  }, [outputPath]);
 
   useEffect(() => {
     if (sourceVideo && videoDuration === 0) {
@@ -85,10 +92,26 @@ export default function ClipEditorView() {
   const handleAddSourceVideo = async () => {
     setImportError("");
     try {
+      if (!isTauriRuntime()) {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".mp4,.mov,.avi,.mkv,.webm,.wmv,video/*";
+        const file = await new Promise<File | null>((resolve) => {
+          input.onchange = () => resolve(input.files?.[0] || null);
+          input.click();
+        });
+        if (!file) return;
+
+        setImportLoading(true);
+        const info = await importVideoFile(file);
+        addSourceVideo(info);
+        return;
+      }
+
       const result = await open({
         multiple: false,
         filters: [
-          { name: "Videos", extensions: ["mp4", "mov", "avi", "mkv", "webm", "wmv"] },
+          { name: "فيديوهات", extensions: ["mp4", "mov", "avi", "mkv", "webm", "wmv"] },
         ],
       });
       if (!result) return;
@@ -110,10 +133,15 @@ export default function ClipEditorView() {
     let batchOutputPath = outputPath;
     if (!batchOutputPath) {
       try {
+        if (!isTauriRuntime()) {
+          const result = await apiJson<{ outputPath: string }>("/api/runtime");
+          batchOutputPath = result.outputPath;
+          setOutputPath(batchOutputPath);
+        } else {
         const selectedOutput = await open({
           directory: true,
           multiple: false,
-          title: "Select output folder",
+          title: "اختر مجلد التصدير",
         });
         if (!selectedOutput) {
           exportRef.current = false;
@@ -121,6 +149,7 @@ export default function ClipEditorView() {
         }
         batchOutputPath = selectedOutput as string;
         setOutputPath(batchOutputPath);
+        }
       } catch (err) {
         setImportError(err instanceof Error ? err.message : String(err));
         exportRef.current = false;
@@ -221,7 +250,7 @@ export default function ClipEditorView() {
         }));
 
         let terminalStatus: ExportStatus | null = null;
-        const channel = new Channel<RustExportProgress>();
+        const channel = createProgressChannel<RustExportProgress>();
         channel.onmessage = (progress: RustExportProgress) => {
           const status: ExportStatus = {
             clipId: progress.clip_id,
@@ -250,12 +279,14 @@ export default function ClipEditorView() {
               outputPath: outputFilePath,
               logoEnabled: overlay.logoEnabled,
               logoPath: overlay.logoPath,
+              logoPreset: overlay.logoPreset,
               textEnabled: overlay.textEnabled,
               text: overlay.text,
               fontSize: overlay.fontSize,
               fontColor: overlay.fontColor,
               introPath,
               outroPath,
+              exportProfile: batchExportProfile,
             },
             hwAccel,
             channel,
@@ -274,7 +305,7 @@ export default function ClipEditorView() {
             clipId: clip.id,
             status: "error",
             progress: 0,
-            error: "Export finished without a final done/error status.",
+            error: "انتهى التصدير بدون حالة نهائية واضحة.",
           };
         }
 
@@ -292,7 +323,7 @@ export default function ClipEditorView() {
       await saveQueue().catch(() => {});
       await saveProject().catch(() => {});
     }
-  }, [sourceVideos, outputPath, setOutputPath, overlay, introPath, outroPath, hwAccel, updateClip, updateExportStatus, addToQueue, saveProject, saveQueue]);
+  }, [sourceVideos, outputPath, setOutputPath, overlay, introPath, outroPath, batchExportProfile, hwAccel, updateClip, updateExportStatus, addToQueue, saveProject, saveQueue]);
 
   const hasPublishClips = clips.some((c) => c.publishEnabled);
 
@@ -300,10 +331,10 @@ export default function ClipEditorView() {
     return (
       <div className="view-container">
         <div className="empty-state">
-          <div className="empty-state-text">No videos imported</div>
-          <div className="empty-state-sub">Click + Add to import a source video</div>
+          <div className="empty-state-text">لا توجد فيديوهات مستوردة</div>
+          <div className="empty-state-sub">اضغط + إضافة لاستيراد فيديو</div>
           <button className="btn btn-primary btn-large" onClick={handleAddSourceVideo} disabled={importLoading} style={{ marginTop: "1rem" }}>
-            {importLoading ? "Analyzing..." : "Import Video"}
+            {importLoading ? "جاري التحليل..." : "استيراد فيديو"}
           </button>
           {importError && <div className="error-message" style={{ marginTop: "0.5rem" }}>{importError}</div>}
         </div>
@@ -330,53 +361,128 @@ export default function ClipEditorView() {
               onLoadedMetadata={(d) => setVideoDuration(d)}
               inPoint={selectedClip?.inPoint}
               outPoint={selectedClip?.outPoint}
+              overlay={overlay}
             />
             <div className="editor-info-bar">
               <div className="editor-info-item">
-                <span className="info-label">Source:</span>
+                <span className="info-label">المصدر:</span>
                 <span className="info-value">{sourceVideo!.path.split(/[\\/]/).pop()}</span>
               </div>
               <div className="editor-info-item">
-                <span className="info-label">Duration:</span>
+                <span className="info-label">المدة:</span>
                 <span className="info-value">{formatDuration(sourceVideo!.duration)}</span>
               </div>
               <div className="editor-info-item">
-                <span className="info-label">Resolution:</span>
+                <span className="info-label">الدقة:</span>
                 <span className="info-value">{sourceVideo!.width}x{sourceVideo!.height}</span>
               </div>
               <div className="editor-info-item">
-                <span className="info-label">FPS:</span>
+                <span className="info-label">الإطارات:</span>
                 <span className="info-value">{sourceVideo!.fps.toFixed(2)}</span>
               </div>
               <div className="editor-info-item">
-                <span className="info-label">Codec:</span>
+                <span className="info-label">الترميز:</span>
                 <span className="info-value">{sourceVideo!.codec}</span>
               </div>
               <div className="editor-info-item">
-                <span className="info-label">HW:</span>
-                <span className="info-value">{hwAccel === "none" ? "None" : hwAccel.toUpperCase()}</span>
+                <span className="info-label">التسريع:</span>
+                <span className="info-value">{hwAccel === "none" ? "بدون" : hwAccel.toUpperCase()}</span>
               </div>
             </div>
           </div>
           <div className="editor-preview-controls">
             {selectedClip && (
               <div className="in-out-controls">
-                <button className="btn btn-small btn-secondary" onClick={handleSetInPoint} title="Set in point to current position">
-                  Set In ({preciseMode ? formatTimePrecise(selectedClip.inPoint) : formatTime(selectedClip.inPoint)})
+                <button className="btn btn-small btn-secondary" onClick={handleSetInPoint} title="تعيين بداية المقطع عند الموضع الحالي">
+                  تعيين البداية ({preciseMode ? formatTimePrecise(selectedClip.inPoint) : formatTime(selectedClip.inPoint)})
                 </button>
-                <button className="btn btn-small btn-secondary" onClick={handleSetOutPoint} title="Set out point to current position">
-                  Set Out ({preciseMode ? formatTimePrecise(selectedClip.outPoint) : formatTime(selectedClip.outPoint)})
+                <button className="btn btn-small btn-secondary" onClick={handleSetOutPoint} title="تعيين نهاية المقطع عند الموضع الحالي">
+                  تعيين النهاية ({preciseMode ? formatTimePrecise(selectedClip.outPoint) : formatTime(selectedClip.outPoint)})
                 </button>
               </div>
             )}
             <button
               className={`btn btn-small ${preciseMode ? "btn-primary" : "btn-secondary"}`}
               onClick={() => setPreciseMode(!preciseMode)}
-              title="Toggle precise time display (HH:MM:SS.mmm)"
+              title="تبديل عرض الوقت التفصيلي"
               style={{ marginLeft: "auto" }}
             >
-              {preciseMode ? "Precise" : "Simple"}
+              {preciseMode ? "تفصيلي" : "بسيط"}
             </button>
+          </div>
+          <div className="editor-production-tools">
+            <OverlayPanel
+              overlay={overlay}
+              introPath={introPath}
+              outroPath={outroPath}
+              onOverlayChange={setOverlay}
+              onIntroPathChange={setIntroPath}
+              onOutroPathChange={setOutroPath}
+            />
+            <div className="card batch-actions">
+              <div className="card-title">إنتاج جماعي</div>
+              <div className="card-description">
+                معالجة كل المقاطع من كل مصادر الفيديو بالترتيب.
+              </div>
+              <div className="batch-quality-control">
+                <div className="field-label">جودة الإنتاج</div>
+                <div className="segmented-control segmented-control-three">
+                  <button
+                    type="button"
+                    className={batchExportProfile === "original" ? "active" : ""}
+                    onClick={() => setBatchExportProfile("original")}
+                    disabled={batchState.isRunning}
+                  >
+                    جودة أصلية
+                  </button>
+                  <button
+                    type="button"
+                    className={batchExportProfile === "medium" ? "active" : ""}
+                    onClick={() => setBatchExportProfile("medium")}
+                    disabled={batchState.isRunning}
+                  >
+                    HD 720
+                  </button>
+                  <button
+                    type="button"
+                    className={batchExportProfile === "compressed" ? "active" : ""}
+                    onClick={() => setBatchExportProfile("compressed")}
+                    disabled={batchState.isRunning}
+                  >
+                    حجم مضغوط
+                  </button>
+                </div>
+              </div>
+              <div className="batch-action-row">
+                <button
+                  className="btn btn-primary"
+                  onClick={processBatch}
+                  disabled={batchState.isRunning}
+                >
+                  {batchState.isRunning ? "جاري المعالجة..." : "معالجة الكل"}
+                </button>
+                {outputPath && (
+                  <button
+                    className="btn btn-secondary"
+                    onClick={handleOpenOutputFolder}
+                    disabled={batchState.isRunning}
+                  >
+                    مجلد التصدير
+                  </button>
+                )}
+              </div>
+              {hasPublishClips && !batchState.isRunning && (
+                <div className="card-description" style={{ marginTop: "0.375rem", fontSize: "0.75rem" }}>
+                  المقاطع المفعلة للنشر على تيليجرام ستضاف للطابور بعد التصدير.
+                </div>
+              )}
+              {!outputPath && (
+                <div className="card-description" style={{ marginTop: "0.375rem", fontSize: "0.75rem", color: "var(--warning)" }}>
+                  سيطلب منك اختيار مجلد التصدير قبل بدء المعالجة.
+                </div>
+              )}
+              {importError && <div className="error-message" style={{ marginTop: "0.5rem" }}>{importError}</div>}
+            </div>
           </div>
         </div>
         <div className="editor-sidebar">
@@ -390,40 +496,6 @@ export default function ClipEditorView() {
             onRemoveClip={removeClip}
             onAddClip={addClip}
           />
-          <OverlayPanel
-            overlay={overlay}
-            introPath={introPath}
-            outroPath={outroPath}
-            onOverlayChange={setOverlay}
-            onIntroPathChange={setIntroPath}
-            onOutroPathChange={setOutroPath}
-          />
-          <div className="card batch-actions">
-            <div className="card-title">Batch Production</div>
-            <div className="card-description">
-              Process all clips across all source videos sequentially.
-            </div>
-            <div style={{ marginTop: "0.5rem" }}>
-              <button
-                className="btn btn-primary"
-                onClick={processBatch}
-                disabled={batchState.isRunning}
-              >
-                {batchState.isRunning ? "Processing..." : "Process All"}
-              </button>
-            </div>
-            {hasPublishClips && !batchState.isRunning && (
-              <div className="card-description" style={{ marginTop: "0.375rem", fontSize: "0.75rem" }}>
-                Clips with "Publish to Telegram" enabled will be added to the Telegram queue after export.
-              </div>
-            )}
-            {!outputPath && (
-              <div className="card-description" style={{ marginTop: "0.375rem", fontSize: "0.75rem", color: "var(--warning)" }}>
-                You will be asked to select an output folder before processing starts.
-              </div>
-            )}
-            {importError && <div className="error-message" style={{ marginTop: "0.5rem" }}>{importError}</div>}
-          </div>
         </div>
       </div>
 
@@ -433,13 +505,13 @@ export default function ClipEditorView() {
           <div className="batch-overlay-content" onClick={(e) => e.stopPropagation()}>
             <div className="card-title">
               {batchState.isRunning
-                ? "Batch Processing..."
+                ? "جاري المعالجة الجماعية..."
                 : batchState.completedClips >= batchState.totalClips
-                  ? "Batch Complete"
-                  : "Batch Incomplete"}
+                  ? "اكتملت المعالجة"
+                  : "المعالجة غير مكتملة"}
             </div>
             <div className="batch-progress-summary">
-              <span>Completed: {batchState.completedClips} / {batchState.totalClips}</span>
+              <span>تم: {batchState.completedClips} / {batchState.totalClips}</span>
               {batchState.totalClips > 0 && (
                 <span className="batch-percent">
                   ({Math.round((batchState.completedClips / batchState.totalClips) * 100)}%)
@@ -465,7 +537,7 @@ export default function ClipEditorView() {
             {!batchState.isRunning && (
               <div style={{ marginTop: "0.75rem", textAlign: "right" }}>
                 <button className="btn btn-secondary" onClick={() => setShowBatchProgress(false)}>
-                  Close
+                  إغلاق
                 </button>
               </div>
             )}

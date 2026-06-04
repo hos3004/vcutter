@@ -24,19 +24,19 @@ export default function ExportProgress({ statuses, onOpenFolder }: ExportProgres
   return (
     <div className="export-progress-panel">
       <div className="export-progress-summary">
-        <span>{done} / {total} completed</span>
-        {errors > 0 && <span className="export-errors">{errors} failed</span>}
+        <span>{done} / {total} مكتمل</span>
+        {errors > 0 && <span className="export-errors">{errors} فشل</span>}
       </div>
       <div className="export-progress-list">
         {entries.map((status) => (
           <div key={status.clipId} className={`export-item status-${status.status}`}>
             <div className="export-item-header">
-              <span className="export-item-name">Clip {status.clipId.slice(-6)}</span>
+              <span className="export-item-name">مقطع {status.clipId.slice(-6)}</span>
               <span className={`status-badge ${status.status}`}>
-                {status.status === "queued" && "Queued"}
+                {status.status === "queued" && "في الانتظار"}
                 {status.status === "exporting" && `${Math.round(status.progress)}%`}
-                {status.status === "done" && "Done"}
-                {status.status === "error" && "Error"}
+                {status.status === "done" && "تم"}
+                {status.status === "error" && "خطأ"}
               </span>
             </div>
             {status.status === "exporting" && (
@@ -51,7 +51,7 @@ export default function ExportProgress({ statuses, onOpenFolder }: ExportProgres
                 style={{ marginTop: "0.375rem" }}
                 onClick={() => onOpenFolder(getFolderPath(status.outputPath!))}
               >
-                Open folder
+                فتح المجلد
               </button>
             )}
           </div>

@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { ProjectData, VideoInfo, Clip } from "../types";
+import { apiJson, isTauriRuntime } from "../runtime";
 
 function clipToRust(c: Clip) {
   return {
@@ -75,6 +76,14 @@ function videoFromRust(v: {
 }
 
 export async function saveProject(path: string, data: ProjectData): Promise<void> {
+  if (!isTauriRuntime()) {
+    await apiJson("/api/project/save", {
+      method: "POST",
+      body: JSON.stringify({ path, data }),
+    });
+    return;
+  }
+
   await invoke("save_project", {
     path,
     data: {
@@ -87,6 +96,7 @@ export async function saveProject(path: string, data: ProjectData): Promise<void
       overlay: {
         logo_enabled: data.overlay.logoEnabled,
         logo_path: data.overlay.logoPath,
+        logo_preset: data.overlay.logoPreset || "",
         logo_x: data.overlay.logoX,
         logo_y: data.overlay.logoY,
         text_enabled: data.overlay.textEnabled,
@@ -102,6 +112,13 @@ export async function saveProject(path: string, data: ProjectData): Promise<void
 }
 
 export async function loadProject(path: string): Promise<ProjectData> {
+  if (!isTauriRuntime()) {
+    return await apiJson<ProjectData>("/api/project/load", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    });
+  }
+
   type RustProjectData = {
     source_video: {
       path: string;
@@ -150,6 +167,7 @@ export async function loadProject(path: string): Promise<ProjectData> {
     overlay: {
       logo_enabled: boolean;
       logo_path: string;
+      logo_preset?: string;
       logo_x: number;
       logo_y: number;
       text_enabled: boolean;
@@ -174,6 +192,7 @@ export async function loadProject(path: string): Promise<ProjectData> {
     overlay: {
       logoEnabled: result.overlay.logo_enabled,
       logoPath: result.overlay.logo_path,
+      logoPreset: result.overlay.logo_preset === "watan" ? "watan" : "",
       logoX: result.overlay.logo_x,
       logoY: result.overlay.logo_y,
       textEnabled: result.overlay.text_enabled,

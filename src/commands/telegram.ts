@@ -1,7 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { TelegramSettings, TelegramQueueItem } from "../types";
+import { apiJson, isTauriRuntime } from "../runtime";
 
 export async function getTelegramStoragePaths(): Promise<{ settingsPath: string; queuePath: string }> {
+  if (!isTauriRuntime()) {
+    return await apiJson<{ settingsPath: string; queuePath: string }>("/api/telegram/storage-paths");
+  }
+
   const result = await invoke<{ settings_path: string; queue_path: string }>("get_telegram_storage_paths");
   return {
     settingsPath: result.settings_path,
@@ -10,6 +15,13 @@ export async function getTelegramStoragePaths(): Promise<{ settingsPath: string;
 }
 
 export async function validateTelegramBot(token: string, chatId: string): Promise<string> {
+  if (!isTauriRuntime()) {
+    return await apiJson<string>("/api/telegram/validate", {
+      method: "POST",
+      body: JSON.stringify({ token, chatId }),
+    });
+  }
+
   return await invoke<string>("validate_telegram_bot", { token, chatId });
 }
 
@@ -21,6 +33,14 @@ export async function sendTelegramVideo(
   silent: boolean,
   protectContent: boolean,
 ): Promise<void> {
+  if (!isTauriRuntime()) {
+    await apiJson("/api/telegram/send-video", {
+      method: "POST",
+      body: JSON.stringify({ token, chatId, videoPath, caption, silent, protectContent }),
+    });
+    return;
+  }
+
   await invoke("send_telegram_video", {
     token,
     chatId,
@@ -32,10 +52,26 @@ export async function sendTelegramVideo(
 }
 
 export async function getTelegramFileSize(path: string): Promise<number> {
+  if (!isTauriRuntime()) {
+    const result = await apiJson<{ size: number }>("/api/file-size", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    });
+    return result.size;
+  }
+
   return await invoke<number>("get_telegram_file_size", { path });
 }
 
 export async function saveTelegramSettings(path: string, settings: TelegramSettings): Promise<void> {
+  if (!isTauriRuntime()) {
+    await apiJson("/api/json/save", {
+      method: "POST",
+      body: JSON.stringify({ path, data: settings }),
+    });
+    return;
+  }
+
   const rustSettings = {
     enabled: settings.enabled,
     bot_token: settings.botToken,
@@ -48,6 +84,13 @@ export async function saveTelegramSettings(path: string, settings: TelegramSetti
 }
 
 export async function loadTelegramSettings(path: string): Promise<TelegramSettings> {
+  if (!isTauriRuntime()) {
+    return await apiJson<TelegramSettings>("/api/json/load", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    });
+  }
+
   const result = await invoke<{
     enabled: boolean;
     bot_token: string;
@@ -67,6 +110,14 @@ export async function loadTelegramSettings(path: string): Promise<TelegramSettin
 }
 
 export async function saveTelegramQueue(path: string, queue: TelegramQueueItem[]): Promise<void> {
+  if (!isTauriRuntime()) {
+    await apiJson("/api/json/save", {
+      method: "POST",
+      body: JSON.stringify({ path, data: queue }),
+    });
+    return;
+  }
+
   const rustQueue = queue.map((item) => ({
     id: item.id,
     clip_id: item.clipId || "",
@@ -86,6 +137,13 @@ export async function saveTelegramQueue(path: string, queue: TelegramQueueItem[]
 }
 
 export async function loadTelegramQueue(path: string): Promise<TelegramQueueItem[]> {
+  if (!isTauriRuntime()) {
+    return await apiJson<TelegramQueueItem[]>("/api/json/load", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    });
+  }
+
   const result = await invoke<Array<{
     id: string;
     clip_id?: string;
